@@ -1,0 +1,45 @@
+import { Link } from 'react-router-dom';
+import { useDb } from '../lib/data';
+import { useAuth } from '../lib/auth';
+
+export default function Home() {
+  const { data: db } = useDb();
+  const { user } = useAuth();
+  return (
+    <div className="stack">
+      <section className="card hero">
+        <h1>¡Hola{user ? `, ${user.name}` : ''}! 👋</h1>
+        <p>Tu academia de PvP de Pokémon GO: revisa el meta, calcula tus IVs y arma equipos con el grupo.</p>
+      </section>
+
+      <div className="grid2">
+        <Link to="/rankings" className="card tile">
+          <span className="tile-icon">🏆</span>
+          <strong>Rankings</strong>
+          <span className="muted small">Mejores Pokémon y ataques por liga y copa temática</span>
+        </Link>
+        <Link to="/ivs" className="card tile">
+          <span className="tile-icon">🧮</span>
+          <strong>Calculadora de IVs</strong>
+          <span className="muted small">Rank 1 y qué tan bueno es tu Pokémon</span>
+        </Link>
+        <Link to="/equipos" className="card tile">
+          <span className="tile-icon">🛡️</span>
+          <strong>Equipos</strong>
+          <span className="muted small">Arma, guarda y comparte tus equipos</span>
+        </Link>
+        <Link to="/pokedex" className="card tile">
+          <span className="tile-icon">📖</span>
+          <strong>Pokédex PvP</strong>
+          <span className="muted small">Stats y movimientos con datos de PvP</span>
+        </Link>
+      </div>
+
+      {db && (
+        <p className="muted small center">
+          Datos: {db.meta.source} · Game Master {db.meta.gamemasterTimestamp} · {db.pokemon.length} Pokémon · {db.leagues.length} ligas/copas
+        </p>
+      )}
+    </div>
+  );
+}

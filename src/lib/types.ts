@@ -1,0 +1,78 @@
+export type Stats = { atk: number; def: number; hp: number };
+
+export type Pokemon = {
+  speciesId: string;
+  speciesName: string;
+  dex: number;
+  baseStats: Stats;
+  types: string[];
+  fastMoves: string[];
+  chargedMoves: string[];
+  eliteMoves?: string[];
+  tags?: string[];
+};
+
+export type Move = {
+  moveId: string;
+  name: string;
+  type: string;
+  power: number;
+  energy: number;
+  energyGain: number;
+  turns?: number;
+  cooldown: number;
+  buffs?: number[];
+  buffTarget?: 'self' | 'opponent' | 'both';
+  buffApplyChance?: string;
+  archetype?: string;
+};
+
+export type League = {
+  id: string;
+  title: string;
+  cup: string;
+  cp: number;
+  core: boolean;
+  rules?: string[];
+  count: number;
+};
+
+export type RankingEntry = {
+  rank: number;
+  speciesId: string;
+  score: number;
+  moveset: string[];
+  fastUsage?: { moveId: string; uses: number }[];
+  chargedUsage?: { moveId: string; uses: number }[];
+  matchups?: string[];
+  counters?: string[];
+  /** [lead, closer, switch, charger, attacker, consistency] */
+  scores?: number[];
+  product?: number;
+};
+
+export type GameMaster = {
+  meta: { source: string; gamemasterTimestamp: string; syncedAt: string };
+  pokemon: Pokemon[];
+  moves: Move[];
+  leagues: League[];
+};
+
+export type TeamMember = {
+  speciesId: string;
+  fast: string;
+  charged: [string, string?];
+  ivs?: Stats;
+  level?: number;
+};
+
+export type Team = {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  name: string;
+  leagueId: string;
+  members: TeamMember[];
+  notes?: string;
+  updatedAt: number;
+};
