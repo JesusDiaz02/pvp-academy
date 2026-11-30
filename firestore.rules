@@ -1,15 +1,46 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Equipos: cualquier usuario autenticado del grupo puede verlos;
-    // solo el dueño puede crearlos, editarlos o borrarlos.
-    match /teams/{teamId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
-      allow update: if request.auth != null && resource.data.ownerId == request.auth.uid
-                    && request.resource.data.ownerId == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+    function signedIn() { return request.auth != null; }
+    // Coach principal (Jesús): único que nombra o quita coaches; nadie le quita el rol.
+    // Debe coincidir con OWNER_UID en src/lib/roles.ts.
+    function ownerUid() { return 'qsp7cmINILQWefLZ6ZavUcBIQYB2'; }
+    function isOwner() { return signedIn() && request.auth.uid == ownerUid(); }
+    // Coach del grupo: existe admins/{uid}. Solo el coach principal lo crea o lo borra.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function coachFields() { return ['coachNotes', 'coachName', 'coachAt']; }
+
+    match /admins/{uid} {
+      // Cada quien puede saber si es coach; los coaches ven la lista completa.
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      // Solo el coach principal nombra o quita coaches, y su propio rol es intocable.
+      allow create, delete: if isOwner() && uid != ownerUid();
+      allow update: if false;
+    }
+
+    // Perfil de cada usuario (nombre, correo, foto) para el panel del coach.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Equipos: cualquier usuario autenticado del grupo puede verlos.
+    // El dueño crea, edita y borra los suyos, pero no toca el comentario del coach.
+    // El coach puede editar, comentar y borrar cualquiera, sin cambiar de dueño.
+    match /teams/{teamId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
+                    && !request.resource.data.keys().hasAny(coachFields());
+      allow update: if signedIn() && request.resource.data.ownerId == resource.data.ownerId && (
+                      isAdmin() ||
+                      (resource.data.ownerId == request.auth.uid
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(coachFields()))
+                    );
+      allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

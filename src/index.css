@@ -157,3 +157,11 @@ td { padding: .35rem .3rem; border-bottom: 1px solid #22264a; }
   .grid2 { grid-template-columns: 1fr; }
   .movetable th:nth-child(4), .movetable td:nth-child(4) { display: none; }
 }
+
+.coach { border-color: #6b5a12; background: linear-gradient(135deg, #2a2610, var(--card)); }
+.coach-text { white-space: pre-wrap; margin: 0; }
+.coach-pill { background: var(--accent); color: #14162b; font-weight: 700; }
+.userrow { display: flex; align-items: center; gap: .7rem; padding: .7rem; }
+.userrow-main { flex: 1; min-width: 0; }
+.userrow-main .small { overflow: hidden; text-overflow: ellipsis; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: var(--card2); font-weight: 700; object-fit: cover; }

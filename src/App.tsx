@@ -9,6 +9,7 @@ import IVCalc from './pages/IVCalc';
 import Teams from './pages/Teams';
 import TeamEditor from './pages/TeamEditor';
 import Login from './pages/Login';
+import CoachPanel from './pages/CoachPanel';
 
 const NAV = [
   { to: '/', label: 'Inicio', icon: '🏠' },
@@ -19,7 +20,7 @@ const NAV = [
 ];
 
 export default function App() {
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   return (
     <div className="app">
       <header className="topbar">
@@ -30,6 +31,11 @@ export default function App() {
           {!firebaseEnabled && <span className="pill warn" title="Sin .env de Firebase: los equipos se guardan en este navegador">modo local</span>}
           {firebaseEnabled && user && (
             <>
+              {isAdmin && (
+                <NavLink to="/coach" className="pill coach-pill" title="Panel del coach">
+                  Coach
+                </NavLink>
+              )}
               <span className="muted small">{user.name}</span>
               <button className="btn ghost small" onClick={logout}>
                 Salir
@@ -55,6 +61,7 @@ export default function App() {
           <Route path="/ivs/:id" element={<IVCalc />} />
           <Route path="/equipos" element={<RequireUser><Teams /></RequireUser>} />
           <Route path="/equipos/:teamId" element={<RequireUser><TeamEditor /></RequireUser>} />
+          <Route path="/coach" element={<RequireUser><CoachPanel /></RequireUser>} />
           <Route path="/login" element={<Login />} />
           <Route path="*" element={<p>Página no encontrada.</p>} />
         </Routes>

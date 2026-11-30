@@ -30,5 +30,9 @@ Sin `.env`, la app corre en **modo local**: no hay login y los equipos se guarda
 
 ## Firebase
 
-- `firestore.rules`: cualquier usuario con sesión puede ver los equipos del grupo; solo el dueño puede crear, editar o borrar los suyos.
+- `firestore.rules`: cualquier usuario con sesión puede ver los equipos del grupo; el dueño crea, edita y borra los suyos.
+- **Roles:**
+  - **Coach principal:** fijo por UID en `firestore.rules` y `src/lib/roles.ts` (mantener ambos iguales). Es el único que nombra o quita coaches desde el Panel del coach (`/coach`), y su rol no se puede quitar.
+  - **Coaches** (documento `admins/{uid}`): ven a todos los usuarios, comentan, editan y borran cualquier equipo.
+  - **El comentario del coach** (`coachNotes`) solo lo escribe un coach; el dueño del equipo no puede tocarlo.
 - Los métodos de login se declaran en `firebase.json` (`auth.providers`) y se aplican con `firebase deploy --only auth`.

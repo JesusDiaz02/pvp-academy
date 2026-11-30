@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { loadRankings, useDb, useRankings } from '../lib/data';
 import { useAuth } from '../lib/auth';
-import { deleteTeam, newTeamId, saveTeam, useAllTeams } from '../lib/teams';
+import { deleteTeam, newTeamId, saveCoachNotes, saveTeam, useAllTeams } from '../lib/teams';
 import { teamDefense, teamOffense, TYPE_ES } from '../lib/typechart';
 import type { Team, TeamMember } from '../lib/types';
 import { LeagueSelect, Loading, PokeSearch, Sprite, TypeBadge } from '../components/ui';
@@ -13,20 +13,42 @@ export default function TeamEditor() {
   const { teamId = 'nuevo' } = useParams();
   const nav = useNavigate();
   const { data: db, error } = useDb();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { teams } = useAllTeams();
   const [team, setTeam] = useState<Team | null>(null);
+  /** Copia de lo último guardado, para saber si hay cambios pendientes. */
+  const [savedJson, setSavedJson] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const loadedFor = useRef<string | null>(null);
 
+  // Carga el equipo UNA vez por ruta. Antes se recargaba con cada cambio en la
+  // colección (p. ej. otro alumno guardando) y borraba lo que estabas editando.
   useEffect(() => {
-    if (!user) return;
+    if (!user || loadedFor.current === teamId) return;
     if (teamId === 'nuevo') {
-      setTeam({ id: newTeamId(), ownerId: user.uid, ownerName: user.name, name: 'Mi equipo', leagueId: 'all-1500', members: [], notes: '', updatedAt: 0 });
+      const t: Team = { id: newTeamId(), ownerId: user.uid, ownerName: user.name, name: 'Mi equipo', leagueId: 'all-1500', members: [], notes: '', updatedAt: 0 };
+      setTeam(t);
+      setSavedJson(JSON.stringify(t));
     } else if (teams) {
-      setTeam(teams.find((t) => t.id === teamId) ?? null);
-    }
+      // Recién guardado (de "nuevo" a su id): ya está en pantalla, no lo reemplaces.
+      if (team?.id !== teamId) {
+        const t = teams.find((x) => x.id === teamId) ?? null;
+        setTeam(t);
+        setSavedJson(t ? JSON.stringify(t) : '');
+      }
+    } else return;
+    loadedFor.current = teamId;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teamId, teams, user]);
+
+  const dirty = !!team && JSON.stringify(team) !== savedJson;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const { data: rankings } = useRankings(team?.leagueId ?? 'all-1500');
   const allowed = useMemo(() => (rankings ? new Set(rankings.map((r) => r.speciesId)) : undefined), [rankings]);
@@ -34,7 +56,14 @@ export default function TeamEditor() {
   if (!db) return <Loading error={error} />;
   if (!team) return teams && teamId !== 'nuevo' ? <p>Ese equipo no existe.</p> : <Loading />;
 
-  const canEdit = team.ownerId === user?.uid;
+  const isOwner = team.ownerId === user?.uid;
+  const canEdit = isOwner || isAdmin;
+  /** Versión en vivo (para ver el comentario del coach apenas se guarda). */
+  const live = teams?.find((t) => t.id === team.id);
+  const goBack = () => {
+    if (dirty && !confirm('Tienes cambios sin guardar. ¿Salir sin guardar?')) return;
+    nav('/equipos');
+  };
   const update = (patch: Partial<Team>) => setTeam({ ...team, ...patch });
   const setMember = (i: number, m: TeamMember) => update({ members: team.members.map((x, j) => (j === i ? m : x)) });
 
@@ -57,6 +86,7 @@ export default function TeamEditor() {
     setMsg('');
     try {
       await saveTeam(team);
+      setSavedJson(JSON.stringify(team));
       setMsg('✅ Guardado');
       if (teamId === 'nuevo') nav(`/equipos/${team.id}`, { replace: true });
     } catch (e) {
@@ -69,23 +99,38 @@ export default function TeamEditor() {
   const onDelete = async () => {
     if (!confirm(`¿Borrar "${team.name}"?`)) return;
     await deleteTeam(team.id);
+    setSavedJson(JSON.stringify(team));
     nav('/equipos');
   };
 
   const onDuplicate = () => {
     if (!user) return;
-    const copy = { ...team, id: newTeamId(), ownerId: user.uid, ownerName: user.name, name: `${team.name} (copia)` };
+    const { coachNotes: _n, coachName: _c, coachAt: _a, ...rest } = team;
+    const copy: Team = { ...rest, id: newTeamId(), ownerId: user.uid, ownerName: user.name, name: `${team.name} (copia)` };
     setTeam(copy);
-    nav('/equipos/nuevo', { replace: true });
-    saveTeam(copy).then(() => nav(`/equipos/${copy.id}`, { replace: true }));
+    saveTeam(copy).then(() => {
+      setSavedJson(JSON.stringify(copy));
+      nav(`/equipos/${copy.id}`);
+    });
   };
 
   return (
     <div className="stack">
+      <div className="row-between">
+        <button className="btn ghost small" onClick={goBack}>
+          ← Equipos
+        </button>
+        {dirty && <span className="pill warn">Sin guardar</span>}
+      </div>
       <section className="card stack-sm">
         <input className="title-input" value={team.name} disabled={!canEdit} onChange={(e) => update({ name: e.target.value })} />
         <LeagueSelect db={db} value={team.leagueId} onChange={(leagueId) => canEdit && update({ leagueId })} />
-        {!canEdit && <p className="muted small">Equipo de {team.ownerName} (solo lectura).</p>}
+        {!isOwner && (
+          <p className="muted small">
+            Equipo de {team.ownerName}
+            {canEdit ? ' · lo estás editando como coach' : ' (solo lectura)'}.
+          </p>
+        )}
       </section>
 
       {members.map(({ m, p, rk }, i) => {
@@ -179,6 +224,8 @@ export default function TeamEditor() {
         <textarea rows={3} value={team.notes ?? ''} disabled={!canEdit} onChange={(e) => update({ notes: e.target.value })} placeholder="Plan de juego, lead, intercambios…" />
       </section>
 
+      <CoachNotes teamId={team.id} live={live} isAdmin={isAdmin} coachName={user?.name ?? 'Coach'} />
+
       <div className="row-between">
         {canEdit ? (
           <>
@@ -191,14 +238,65 @@ export default function TeamEditor() {
               </button>
             )}
           </>
-        ) : (
-          <button className="btn" onClick={onDuplicate}>
+        ) : null}
+        {!isOwner && (
+          <button className="btn ghost" onClick={onDuplicate}>
             Duplicar a mis equipos
           </button>
         )}
         {msg && <span className="small">{msg}</span>}
       </div>
     </div>
+  );
+}
+
+/** Comentario del coach: lo ven todos, solo el admin lo escribe. Se guarda aparte del equipo. */
+function CoachNotes({ teamId, live, isAdmin, coachName }: { teamId: string; live?: Team; isAdmin: boolean; coachName: string }) {
+  const current = live?.coachNotes ?? '';
+  const [text, setText] = useState(current);
+  const [state, setState] = useState('');
+  useEffect(() => setText(current), [current]);
+
+  if (!isAdmin && !current) return null;
+  if (!live && isAdmin) {
+    return (
+      <section className="card coach">
+        <h4>💬 Comentario del coach</h4>
+        <p className="muted small">Guarda el equipo primero para poder comentarlo.</p>
+      </section>
+    );
+  }
+  const save = async () => {
+    setState('Guardando…');
+    try {
+      await saveCoachNotes(teamId, text.trim(), coachName);
+      setState('✅ Comentario guardado');
+    } catch (e) {
+      setState(`⚠️ ${(e as Error).message}`);
+    }
+  };
+  return (
+    <section className="card coach stack-sm">
+      <h4>💬 Comentario del coach</h4>
+      {isAdmin ? (
+        <>
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Qué cambiarías, a quién le teme, cómo jugarlo…" />
+          <div className="row-between">
+            <button className="btn small" disabled={text.trim() === current} onClick={save}>
+              Guardar comentario
+            </button>
+            {state && <span className="small">{state}</span>}
+          </div>
+        </>
+      ) : (
+        <p className="coach-text">{current}</p>
+      )}
+      {current && live?.coachAt && (
+        <span className="muted small">
+          — {live.coachName ?? 'Coach'}, {new Date(live.coachAt).toLocaleDateString('es')}
+        </span>
+      )}
+    </section>
   );
 }
 

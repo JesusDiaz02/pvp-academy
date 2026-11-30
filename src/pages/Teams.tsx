@@ -10,9 +10,12 @@ export default function Teams() {
   const { user } = useAuth();
   const { teams, error: tErr } = useAllTeams();
   const [onlyMine, setOnlyMine] = useState(true);
+  const [owner, setOwner] = useState('');
 
   if (!db) return <Loading error={error} />;
-  const list = (teams ?? []).filter((t) => !onlyMine || t.ownerId === user?.uid);
+  // Entrenadores con al menos un equipo, para filtrar en "Del grupo"
+  const owners = [...new Map((teams ?? []).map((t) => [t.ownerId, t.ownerName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const list = (teams ?? []).filter((t) => (onlyMine ? t.ownerId === user?.uid : !owner || t.ownerId === owner));
 
   return (
     <div className="stack">
@@ -30,6 +33,16 @@ export default function Teams() {
           Del grupo
         </button>
       </div>
+      {!onlyMine && owners.length > 1 && (
+        <select value={owner} onChange={(e) => setOwner(e.target.value)}>
+          <option value="">Todos los entrenadores ({teams?.length ?? 0} equipos)</option>
+          {owners.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name} ({teams!.filter((t) => t.ownerId === id).length})
+            </option>
+          ))}
+        </select>
+      )}
       {!teams ? (
         <Loading error={tErr} />
       ) : list.length === 0 ? (
@@ -38,7 +51,9 @@ export default function Teams() {
         list.map((t) => (
           <Link key={t.id} to={`/equipos/${t.id}`} className="card teamcard">
             <div className="row-between">
-              <strong>{t.name}</strong>
+              <strong>
+                {t.name} {t.coachNotes && <span title="Tiene comentario del coach">💬</span>}
+              </strong>
               <span className="pill">{db.leagueById.get(t.leagueId)?.title ?? t.leagueId}</span>
             </div>
             <div className="teamsprites">

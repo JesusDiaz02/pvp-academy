@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Team } from './types';
 
@@ -12,14 +12,25 @@ const lsWrite = (t: Team[]) => {
 
 export const newTeamId = () => crypto.randomUUID();
 
+/** Campos que solo escribe el coach (las reglas no dejan que el dueño los toque). */
+const COACH_FIELDS = ['coachNotes', 'coachName', 'coachAt'] as const;
+
 export async function saveTeam(team: Team) {
   const t = { ...team, updatedAt: Date.now() };
   if (db) {
-    // Firestore no acepta undefined
-    await setDoc(doc(db, 'teams', t.id), JSON.parse(JSON.stringify(t)));
+    // Sin los campos del coach + merge: así guardar el equipo nunca pisa su comentario.
+    const data: Record<string, unknown> = JSON.parse(JSON.stringify(t)); // Firestore no acepta undefined
+    for (const f of COACH_FIELDS) delete data[f];
+    await setDoc(doc(db, 'teams', t.id), data, { merge: true });
   } else {
     lsWrite([...lsRead().filter((x) => x.id !== t.id), t]);
   }
+}
+
+export async function saveCoachNotes(id: string, coachNotes: string, coachName: string) {
+  const patch = { coachNotes, coachName, coachAt: Date.now() };
+  if (db) await updateDoc(doc(db, 'teams', id), patch);
+  else lsWrite(lsRead().map((x) => (x.id === id ? { ...x, ...patch } : x)));
 }
 
 export async function deleteTeam(id: string) {

@@ -75,4 +75,8 @@ export type Team = {
   members: TeamMember[];
   notes?: string;
   updatedAt: number;
+  /** Comentario del coach: solo lo escribe un admin. */
+  coachNotes?: string;
+  coachName?: string;
+  coachAt?: number;
 };
