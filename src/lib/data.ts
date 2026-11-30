@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { GameMaster, League, Move, Pokemon, RankingEntry } from './types';
+import type { ChangelogEntry, GameMaster, League, Move, Pokemon, RankingEntry, RetiredLeague } from './types';
 
 export type Db = GameMaster & {
   byId: Map<string, Pokemon>;
   moveById: Map<string, Move>;
   leagueById: Map<string, League>;
+  retiredById: Map<string, RetiredLeague>;
 };
 
 let dbPromise: Promise<Db> | null = null;
@@ -21,6 +22,7 @@ export function loadDb(): Promise<Db> {
       byId: new Map(gm.pokemon.map((p) => [p.speciesId, p])),
       moveById: new Map(gm.moves.map((m) => [m.moveId, m])),
       leagueById: new Map(gm.leagues.map((l) => [l.id, l])),
+      retiredById: new Map((gm.retired ?? []).map((l) => [l.id, l])),
     }));
   return dbPromise;
 }
@@ -54,7 +56,25 @@ function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   return state;
 }
 
+let changelogPromise: Promise<ChangelogEntry[]> | null = null;
+export function loadChangelog(): Promise<ChangelogEntry[]> {
+  // Si todavía no hay changelog (404), simplemente no hay novedades.
+  changelogPromise ??= fetch('/data/changelog.json').then((r) => (r.ok ? r.json() : []), () => []);
+  return changelogPromise;
+}
+
 export const useDb = () => useAsync(loadDb, []);
+export const useChangelog = () => useAsync(loadChangelog, []);
+
+/** Nombre de una liga o copa, incluso si ya terminó. */
+export function leagueInfo(db: Db, id: string) {
+  const l = db.leagueById.get(id);
+  if (l) return { title: l.title, retired: false };
+  const r = db.retiredById.get(id);
+  return { title: r?.title ?? id, retired: true };
+}
+
+export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 export const useRankings = (leagueId: string) => useAsync(() => loadRankings(leagueId), [leagueId]);
 
 export const leagueShort = (cp: number) =>

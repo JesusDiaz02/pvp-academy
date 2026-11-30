@@ -51,11 +51,30 @@ export type RankingEntry = {
   product?: number;
 };
 
+export type RetiredLeague = League & { retiredAt: string };
+
 export type GameMaster = {
   meta: { source: string; gamemasterTimestamp: string; syncedAt: string };
   pokemon: Pokemon[];
   moves: Move[];
   leagues: League[];
+  /** Copas que PvPoke ya no publica; se conservan para no romper equipos guardados. */
+  retired?: RetiredLeague[];
+};
+
+/** Una entrada de public/data/changelog.json (la genera scripts/sync-data.mjs). */
+export type ChangelogEntry = {
+  date: string;
+  gamemasterTimestamp: string;
+  gamemasterChanged: boolean;
+  firstSync: boolean;
+  added: { id: string; title: string }[];
+  removed: { id: string; title: string }[];
+  newPokemon: string[];
+  newMoves: string[];
+  moveChanges: { moveId: string; name: string; diffs: { field: string; from: unknown; to: unknown }[] }[];
+  rankingChanges: { leagueId: string; title: string; movers: { speciesId: string; from: number | null; to: number | null }[] }[];
+  leaguesUpdated: number;
 };
 
 export type TeamMember = {

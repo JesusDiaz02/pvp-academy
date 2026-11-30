@@ -165,3 +165,8 @@ td { padding: .35rem .3rem; border-bottom: 1px solid #22264a; }
 .userrow-main { flex: 1; min-width: 0; }
 .userrow-main .small { overflow: hidden; text-overflow: ellipsis; }
 .avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: var(--card2); font-weight: 700; object-fit: cover; }
+.news { border-color: #3d7dca; background: linear-gradient(135deg, #1b2c55, var(--card)); }
+.changes { margin: .3rem 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .2rem; }
+.warnbox { background: #3a2e05; border: 1px solid #6b5a12; border-radius: 10px; padding: .5rem .7rem; margin: 0; }
+.news .row-between { flex-wrap: nowrap; align-items: flex-start; }
+.stack-sm > p, .stack-sm > h3, .stack-sm > h4 { margin: 0; }

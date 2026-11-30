@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useDb, useRankings } from '../lib/data';
+import { fmtDate, useDb, useRankings } from '../lib/data';
 import { LeagueSelect, Loading, MoveName, Sprite, TypeBadge } from '../components/ui';
 
 const ROLE_LABELS = ['Lead', 'Closer', 'Switch', 'Charger', 'Attacker', 'Consistencia'];
@@ -28,7 +28,15 @@ export default function Rankings() {
 
   return (
     <div className="stack">
-      <h2>Rankings</h2>
+      <div className="row-between">
+        <h2>Rankings</h2>
+        <Link to="/novedades" className="muted small">
+          Datos del {fmtDate(db.meta.syncedAt)} · novedades →
+        </Link>
+      </div>
+      {!league && db.retiredById.has(leagueId) && (
+        <p className="card small warnbox">🏁 Esta copa ya terminó; estos son sus últimos rankings publicados.</p>
+      )}
       <div className="filters">
         <LeagueSelect db={db} value={leagueId} onChange={(id) => nav(`/rankings/${id}`)} />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar por nombre…" />

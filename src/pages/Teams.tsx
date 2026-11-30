@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useDb } from '../lib/data';
+import { leagueInfo, useDb } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { useAllTeams } from '../lib/teams';
 import { Loading, Sprite } from '../components/ui';
@@ -54,7 +54,10 @@ export default function Teams() {
               <strong>
                 {t.name} {t.coachNotes && <span title="Tiene comentario del coach">💬</span>}
               </strong>
-              <span className="pill">{db.leagueById.get(t.leagueId)?.title ?? t.leagueId}</span>
+              <span className={`pill ${leagueInfo(db, t.leagueId).retired ? 'warn' : ''}`}>
+                {leagueInfo(db, t.leagueId).title}
+                {leagueInfo(db, t.leagueId).retired && ' · terminada'}
+              </span>
             </div>
             <div className="teamsprites">
               {t.members.map((m, i) => {

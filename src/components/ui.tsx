@@ -29,8 +29,15 @@ export function LeagueSelect({ db, value, onChange, coreOnly }: { db: Db; value:
   const core = db.leagues.filter((l) => l.core);
   const themed = db.leagues.filter((l) => !l.core);
   const label = (l: League) => `${l.title} (${l.cp >= 10000 ? 'sin límite' : l.cp + ' PC'})`;
+  // Copa terminada (p. ej. un equipo viejo): se muestra igual para no perder el valor.
+  const retired = !db.leagueById.has(value) ? db.retiredById.get(value) : undefined;
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
+      {retired && (
+        <optgroup label="Copa terminada">
+          <option value={retired.id}>{label(retired)} · terminada</option>
+        </optgroup>
+      )}
       <optgroup label="Ligas">
         {core.map((l) => (
           <option key={l.id} value={l.id}>

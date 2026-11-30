@@ -28,6 +28,20 @@ Sin `.env`, la app corre en **modo local**: no hay login y los equipos se guarda
 | `npm run sync-data` | Descarga los datos actualizados de PvPoke a `public/data/` |
 | `npm run deploy` | Compila y publica en Firebase (hosting, reglas y login) |
 
+## Actualización automática de datos
+
+`.github/workflows/sync-pvpoke.yml` corre todos los días a las 11:00 UTC (o a mano desde **Actions → Sincronizar PvPoke → Run workflow**):
+
+1. `npm run sync-data` descarga los datos de PvPoke y los compara con los del repo. Si no cambió nada, no hace nada más.
+2. Si cambió algo, agrega una entrada a `public/data/changelog.json` (se ve en la app en **Novedades** y como aviso en el inicio), hace commit y publica en Firebase Hosting.
+3. Si el cambio es importante (copa nueva o terminada, ajuste de ataques, Pokémon nuevos, Game Master nuevo), abre y cierra un issue para que llegue un correo de aviso. Si solo se movieron los rankings, no avisa.
+
+Las copas que PvPoke deja de publicar se guardan en `retired` (y sus rankings no se borran) para que los equipos guardados no se rompan.
+
+Necesita en GitHub:
+- el secreto `FIREBASE_SERVICE_ACCOUNT`: llave de la cuenta de servicio `github-deploy`, que solo puede publicar el hosting;
+- las variables `VITE_FIREBASE_*`: la misma configuración web del `.env`.
+
 ## Firebase
 
 - `firestore.rules`: cualquier usuario con sesión puede ver los equipos del grupo; el dueño crea, edita y borra los suyos.

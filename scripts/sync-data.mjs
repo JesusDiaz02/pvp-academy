@@ -1,7 +1,10 @@
 // Descarga el gamemaster y los rankings de PvPoke (MIT) y genera
 // archivos JSON reducidos en public/data/ para la app.
+// Compara con la copia anterior y, si algo cambió, agrega una entrada a
+// public/data/changelog.json (novedades que se muestran en la app).
+// Si no cambió nada, no toca ningún archivo.
 // Uso: npm run sync-data
-import { mkdir, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const BASE = 'https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data';
@@ -21,11 +24,40 @@ async function getJson(path) {
   return res.json();
 }
 
+const readJson = (file) => readFile(file, 'utf8').then(JSON.parse, () => null);
+const CHANGELOG_MAX = 60;
+/** Campos de un ataque que, si cambian, son un ajuste de balance. */
+const MOVE_FIELDS = ['power', 'energy', 'energyGain', 'turns', 'cooldown', 'buffs', 'buffApplyChance'];
+
+/** Pokémon que más se movieron en el ranking (entran o salen del top 20, o se mueven 5+ puestos). */
+function findMovers(oldList, newList) {
+  const oldRank = new Map(oldList.map((r) => [r.speciesId, r.rank]));
+  const newRank = new Map(newList.map((r) => [r.speciesId, r.rank]));
+  const out = [];
+  for (const r of newList.slice(0, 20)) {
+    const from = oldRank.get(r.speciesId);
+    if (from === undefined || from - r.rank >= 5) out.push({ speciesId: r.speciesId, from: from ?? null, to: r.rank });
+  }
+  for (const r of oldList.slice(0, 20)) {
+    const to = newRank.get(r.speciesId);
+    if (to === undefined || to - r.rank >= 5) out.push({ speciesId: r.speciesId, from: r.rank, to: to ?? null });
+  }
+  const delta = (m) => Math.abs((m.from ?? 999) - (m.to ?? 999));
+  return out.sort((a, b) => delta(b) - delta(a)).slice(0, 6);
+}
+
+/** Salidas para GitHub Actions. important = vale la pena avisar (no solo rankings). */
+async function setOutput(changed, summary, important = false) {
+  if (!process.env.GITHUB_OUTPUT) return;
+  await appendFile(process.env.GITHUB_OUTPUT, `changed=${changed}\nimportant=${important}\nsummary=${summary.replace(/\n/g, ' ')}\n`);
+}
+
 const pick = (obj, keys) =>
   Object.fromEntries(keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]]));
 
 async function main() {
   await mkdir(OUT, { recursive: true });
+  const prev = await readJson(join(OUT, 'gamemaster.json'));
   console.log('Descargando gamemaster…');
   const gm = await getJson('gamemaster.json');
 
@@ -52,7 +84,10 @@ async function main() {
 
   await mkdir(join(OUT, 'rankings'), { recursive: true });
   const okLeagues = [];
+  const toWrite = new Map(); // archivo -> contenido, se escribe solo si hubo cambios
+  const rankingChanges = [];
   for (const lg of leagues) {
+    const file = join(OUT, 'rankings', `${lg.id}.json`);
     try {
       const raw = await getJson(`rankings/${lg.cup}/overall/rankings-${lg.cp}.json`);
       const slim = raw.map((r, i) => ({
@@ -67,17 +102,92 @@ async function main() {
         scores: r.scores,
         product: r.stats?.product,
       }));
-      await writeFile(join(OUT, 'rankings', `${lg.id}.json`), JSON.stringify(slim));
+      const json = JSON.stringify(slim);
+      const old = await readFile(file, 'utf8').catch(() => null);
+      if (old !== json) {
+        toWrite.set(file, json);
+        if (old) {
+          const movers = findMovers(JSON.parse(old), slim);
+          rankingChanges.push({ leagueId: lg.id, title: lg.title, movers });
+        }
+      }
       okLeagues.push({ ...lg, count: slim.length });
-      console.log(`  ✓ ${lg.title} (${slim.length})`);
+      console.log(`  ✓ ${lg.title} (${slim.length})${old !== json ? ' · cambió' : ''}`);
     } catch (e) {
-      console.warn(`  ✗ ${lg.title}: ${e.message}`);
+      // Falla de descarga: si la liga ya existía, se conserva la copia anterior.
+      const before = prev?.leagues?.find((l) => l.id === lg.id);
+      if (before) okLeagues.push(before);
+      console.warn(`  ✗ ${lg.title}: ${e.message}${before ? ' (se conserva la anterior)' : ''}`);
     }
   }
 
-  const meta = { source: 'PvPoke (MIT) — github.com/pvpoke/pvpoke', gamemasterTimestamp: gm.timestamp, syncedAt: new Date().toISOString() };
-  await writeFile(join(OUT, 'gamemaster.json'), JSON.stringify({ meta, pokemon, moves, cups, leagues: okLeagues }));
+  // --- Qué cambió respecto a la copia anterior ---
+  const now = new Date().toISOString();
+  const prevIds = new Set((prev?.leagues ?? []).map((l) => l.id));
+  const newIds = new Set(okLeagues.map((l) => l.id));
+  const added = okLeagues.filter((l) => prev && !prevIds.has(l.id)).map((l) => ({ id: l.id, title: l.title }));
+  const removed = (prev?.leagues ?? []).filter((l) => !newIds.has(l.id)).map((l) => ({ id: l.id, title: l.title }));
+  // Copas terminadas: se recuerdan para que los equipos guardados no se rompan.
+  // Sus archivos de rankings NO se borran.
+  const retired = [
+    ...(prev?.retired ?? []).filter((r) => !newIds.has(r.id)),
+    ...(prev?.leagues ?? []).filter((l) => !newIds.has(l.id)).map((l) => ({ ...l, retiredAt: now })),
+  ];
+  const prevSpecies = new Set((prev?.pokemon ?? []).map((p) => p.speciesId));
+  const newPokemon = prev ? pokemon.filter((p) => !prevSpecies.has(p.speciesId)).map((p) => p.speciesId) : [];
+  const prevMoves = new Map((prev?.moves ?? []).map((m) => [m.moveId, m]));
+  const moveChanges = [];
+  for (const m of moves) {
+    const o = prevMoves.get(m.moveId);
+    if (!o) continue;
+    const diffs = MOVE_FIELDS.filter((f) => JSON.stringify(o[f]) !== JSON.stringify(m[f])).map((f) => ({ field: f, from: o[f] ?? null, to: m[f] ?? null }));
+    if (diffs.length) moveChanges.push({ moveId: m.moveId, name: m.name, diffs });
+  }
+  const newMoves = prev ? moves.filter((m) => !prevMoves.has(m.moveId)).map((m) => m.name) : [];
+  const gamemasterChanged = prev?.meta?.gamemasterTimestamp !== gm.timestamp;
+
+  const changed = !prev || gamemasterChanged || added.length || removed.length || toWrite.size || newPokemon.length || moveChanges.length;
+  if (!changed) {
+    console.log('Sin cambios respecto a la copia actual. No se modificó nada.');
+    await setOutput(false, '');
+    return;
+  }
+
+  const entry = {
+    date: now,
+    gamemasterTimestamp: gm.timestamp,
+    gamemasterChanged,
+    firstSync: !prev,
+    added,
+    removed,
+    newPokemon: newPokemon.slice(0, 30),
+    newMoves: newMoves.slice(0, 20),
+    moveChanges: moveChanges.slice(0, 30),
+    rankingChanges: rankingChanges.filter((r) => r.movers.length),
+    leaguesUpdated: rankingChanges.length,
+  };
+  const changelog = (await readJson(join(OUT, 'changelog.json'))) ?? [];
+  changelog.unshift(entry);
+
+  for (const [file, json] of toWrite) await writeFile(file, json);
+  const meta = { source: 'PvPoke (MIT) — github.com/pvpoke/pvpoke', gamemasterTimestamp: gm.timestamp, syncedAt: now };
+  await writeFile(join(OUT, 'gamemaster.json'), JSON.stringify({ meta, pokemon, moves, cups, leagues: okLeagues, retired }));
+  await writeFile(join(OUT, 'changelog.json'), JSON.stringify(changelog.slice(0, CHANGELOG_MAX)));
+
+  const summary = [
+    added.length && `nuevas: ${added.map((l) => l.title).join(', ')}`,
+    removed.length && `terminadas: ${removed.map((l) => l.title).join(', ')}`,
+    gamemasterChanged && 'game master actualizado',
+    moveChanges.length && `${moveChanges.length} ataques ajustados`,
+    newPokemon.length && `${newPokemon.length} Pokémon nuevos`,
+    rankingChanges.length && `${rankingChanges.length} rankings actualizados`,
+  ]
+    .filter(Boolean)
+    .join('; ');
+  console.log(`Cambios: ${summary || 'primera sincronización'}`);
   console.log(`Listo: ${pokemon.length} Pokémon, ${moves.length} movimientos, ${okLeagues.length} ligas.`);
+  const important = Boolean(added.length || removed.length || gamemasterChanged || moveChanges.length || newPokemon.length);
+  await setOutput(true, summary || 'primera sincronización', important);
 }
 
 main().catch((e) => {

@@ -26,8 +26,9 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         runtimeCaching: [
-          // Datos del meta: usa caché pero se actualiza en segundo plano
-          { urlPattern: /\/data\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'pvp-data' } },
+          // Datos del meta: primero la red (para ver las actualizaciones al instante);
+          // si no hay conexión o tarda más de 4 s, la copia guardada.
+          { urlPattern: /\/data\/.*\.json$/, handler: 'NetworkFirst', options: { cacheName: 'pvp-data', networkTimeoutSeconds: 4 } },
           {
             urlPattern: /^https:\/\/raw\.githubusercontent\.com\/PokeAPI\/sprites\//,
             handler: 'CacheFirst',

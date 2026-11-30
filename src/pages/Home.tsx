@@ -1,16 +1,48 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useDb } from '../lib/data';
+import { fmtDate, useChangelog, useDb } from '../lib/data';
 import { useAuth } from '../lib/auth';
+import { lastSeen, markSeen, summarize } from '../lib/news';
 
 export default function Home() {
   const { data: db } = useDb();
   const { user } = useAuth();
+  const { data: log } = useChangelog();
+  const [seen, setSeen] = useState(lastSeen);
+  const latest = log?.[0];
+  const showNews = latest && !latest.firstSync && latest.date > seen;
   return (
     <div className="stack">
       <section className="card hero">
         <h1>¡Hola{user ? `, ${user.name}` : ''}! 👋</h1>
         <p>Tu academia de PvP de Pokémon GO: revisa el meta, calcula tus IVs y arma equipos con el grupo.</p>
       </section>
+
+      {showNews && (
+        <section className="card news">
+          <div className="row-between">
+            <strong>📰 Datos actualizados el {fmtDate(latest.date)}</strong>
+            <button
+              className="btn ghost small"
+              aria-label="Ocultar aviso"
+              onClick={() => {
+                markSeen(latest.date);
+                setSeen(latest.date);
+              }}
+            >
+              ✕
+            </button>
+          </div>
+          <ul className="changes small">
+            {summarize(latest).map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ul>
+          <Link to="/novedades" className="small">
+            Ver el detalle →
+          </Link>
+        </section>
+      )}
 
       <div className="grid2">
         <Link to="/rankings" className="card tile">
@@ -33,11 +65,17 @@ export default function Home() {
           <strong>Pokédex PvP</strong>
           <span className="muted small">Stats y movimientos con datos de PvP</span>
         </Link>
+        <Link to="/novedades" className="card tile">
+          <span className="tile-icon">📰</span>
+          <strong>Novedades</strong>
+          <span className="muted small">Copas nuevas, temporadas y cambios del meta</span>
+        </Link>
       </div>
 
       {db && (
         <p className="muted small center">
-          Datos: {db.meta.source} · Game Master {db.meta.gamemasterTimestamp} · {db.pokemon.length} Pokémon · {db.leagues.length} ligas/copas
+          Datos: {db.meta.source} · actualizados el {fmtDate(db.meta.syncedAt)} · Game Master {db.meta.gamemasterTimestamp} · {db.pokemon.length} Pokémon ·{' '}
+          {db.leagues.length} ligas/copas
         </p>
       )}
     </div>

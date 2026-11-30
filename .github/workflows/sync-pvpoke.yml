@@ -1,0 +1,85 @@
+# Revisa los datos de PvPoke una vez al día. Si algo cambió:
+#   1. guarda los datos nuevos y las novedades (public/data/changelog.json) en el repo,
+#   2. publica la app en Firebase Hosting,
+#   3. si el cambio es importante (copa nueva/terminada, ajuste de ataques, Game Master),
+#      abre un issue para que llegue un correo de aviso.
+# También se puede correr a mano desde la pestaña Actions ("Run workflow").
+name: Sincronizar PvPoke
+
+on:
+  schedule:
+    - cron: '0 11 * * *' # todos los días, 11:00 UTC
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Publicar en Firebase aunque no haya cambios'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-pvpoke
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+      VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Descargar y comparar datos de PvPoke
+        id: sync
+        run: npm run sync-data
+
+      - name: Compilar
+        if: steps.sync.outputs.changed == 'true' || inputs.deploy
+        run: npm run build
+
+      - name: Guardar datos en el repo
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          SUMMARY: ${{ steps.sync.outputs.summary }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          git commit -m "Datos PvPoke: $SUMMARY"
+          git push
+
+      - name: Publicar en Firebase Hosting
+        if: steps.sync.outputs.changed == 'true' || inputs.deploy
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx -y firebase-tools@15 deploy --only hosting --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+
+      - name: Avisar por correo (issue) si el cambio es importante
+        if: steps.sync.outputs.important == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.sync.outputs.summary }}
+        run: |
+          url=$(gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "📰 Novedades PvPoke $(date -u +%Y-%m-%d)" \
+            --body "$(printf 'Cambios detectados: %s\n\nLa app ya está actualizada. Detalle: https://%s.web.app/novedades' "$SUMMARY" "$VITE_FIREBASE_PROJECT_ID")")
+          gh issue close "$url" --comment "Aviso automático; la app ya se actualizó."

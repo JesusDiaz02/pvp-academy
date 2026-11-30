@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { loadRankings, useDb, useRankings } from '../lib/data';
+import { leagueInfo, loadRankings, useDb, useRankings } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { deleteTeam, newTeamId, saveCoachNotes, saveTeam, useAllTeams } from '../lib/teams';
 import { teamDefense, teamOffense, TYPE_ES } from '../lib/typechart';
@@ -125,6 +125,11 @@ export default function TeamEditor() {
       <section className="card stack-sm">
         <input className="title-input" value={team.name} disabled={!canEdit} onChange={(e) => update({ name: e.target.value })} />
         <LeagueSelect db={db} value={team.leagueId} onChange={(leagueId) => canEdit && update({ leagueId })} />
+        {leagueInfo(db, team.leagueId).retired && (
+          <p className="small warnbox">
+            🏁 <strong>{leagueInfo(db, team.leagueId).title}</strong> ya terminó. El equipo se conserva tal cual; si lo quieres usar en otra liga, cámbiala arriba.
+          </p>
+        )}
         {!isOwner && (
           <p className="muted small">
             Equipo de {team.ownerName}

@@ -10,6 +10,7 @@ import Teams from './pages/Teams';
 import TeamEditor from './pages/TeamEditor';
 import Login from './pages/Login';
 import CoachPanel from './pages/CoachPanel';
+import Novedades from './pages/Novedades';
 
 const NAV = [
   { to: '/', label: 'Inicio', icon: '🏠' },
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/equipos" element={<RequireUser><Teams /></RequireUser>} />
           <Route path="/equipos/:teamId" element={<RequireUser><TeamEditor /></RequireUser>} />
           <Route path="/coach" element={<RequireUser><CoachPanel /></RequireUser>} />
+          <Route path="/novedades" element={<Novedades />} />
           <Route path="/login" element={<Login />} />
           <Route path="*" element={<p>Página no encontrada.</p>} />
         </Routes>
