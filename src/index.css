@@ -236,3 +236,8 @@ span.cell { padding: 0 .3rem; border-radius: 4px; }
 .code { font-family: ui-monospace, monospace; letter-spacing: .03em; }
 .copycode { display: inline-flex; align-items: center; gap: .3rem; }
 .copycode .btn { padding: .05rem .35rem; }
+.brand { display: inline-flex; align-items: center; gap: .4rem; }
+.brand-logo { width: 30px; height: 30px; border-radius: 6px; }
+.rules-bad { border-color: #6b1f24; background: linear-gradient(135deg, #2a1012, var(--card)); }
+.rules-ok { border-color: #1f5a2c; }
+.member .check { margin-top: .4rem; }

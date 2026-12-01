@@ -83,6 +83,8 @@ export type TeamMember = {
   charged: [string, string?];
   ivs?: Stats;
   level?: number;
+  /** Tiene el potenciador de mejor compañero (máx. 1 por equipo según Play! Pokémon). */
+  buddy?: boolean;
 };
 
 export type Team = {

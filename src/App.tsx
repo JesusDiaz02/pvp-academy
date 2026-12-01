@@ -31,7 +31,8 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <NavLink to="/" className="brand">
-          ⚔️ PvP Academy
+          <img src="/apple-touch-icon.png" alt="" className="brand-logo" />
+          PvP Academy
         </NavLink>
         <div className="topbar-user">
           {!firebaseEnabled && <span className="pill warn" title="Sin .env de Firebase: los equipos se guardan en este navegador">modo local</span>}

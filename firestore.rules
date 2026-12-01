@@ -65,7 +65,7 @@ service cloud.firestore {
         allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid && isOpen());
       }
 
-      // Equipo inscrito: tu propio equipo siempre; el de los demás solo si eres
+      // Equipo inscrito (3 a 6 Pokémon, como en Play! Pokémon): tu propio equipo siempre; el de los demás solo si eres
       // participante y el torneo ya empezó (o si eres coach).
       match /entries/{uid} {
         allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || (!isOpen() && isPlayer()));
@@ -73,17 +73,21 @@ service cloud.firestore {
                               && request.resource.data.uid == uid
                               && (!('trainerCode' in request.resource.data) || request.resource.data.trainerCode.matches('^[0-9]{12}$'))
                               && request.resource.data.leagueId == tour().leagueId
-                              && request.resource.data.members.size() == 6;
+                              && request.resource.data.members.size() >= 3
+                              && request.resource.data.members.size() <= 6;
         allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid && isOpen());
       }
 
       // Combates: los arma el coach; cualquiera de los dos jugadores reporta el
-      // ganador mientras el torneo está en curso; el coach puede corregir todo.
+      // ganador mientras el torneo está en curso; el coach puede corregir.
       match /matches/{mid} {
         allow read: if signedIn();
         allow create, delete: if isAdmin();
         allow update: if isAdmin() || (
+          // Como en Play! Pokémon, un resultado registrado es definitivo: el jugador solo
+          // reporta si todavía no hay ganador; corregir es cosa del coach.
           signedIn() && tour().status == 'en_curso'
+          && resource.data.winner == null && request.resource.data.winner != null
           && request.auth.uid in [resource.data.a, resource.data.b]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['winner', 'score', 'reportedBy', 'reportedAt'])
           && (request.resource.data.winner == null || request.resource.data.winner in [resource.data.a, resource.data.b])

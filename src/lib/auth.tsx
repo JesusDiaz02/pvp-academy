@@ -44,6 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** undefined = cargando; null = todavía no tiene documento de perfil. */
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [registering, setRegistering] = useState(false);
+  /** Nickname recién registrado, para mostrarlo antes de que llegue el perfil de Firestore. */
+  const [pendingNick, setPendingNick] = useState<string>();
 
   useEffect(() => {
     if (!auth) return;
@@ -88,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const user: AppUser | null = !firebaseEnabled
     ? LOCAL_USER
-    : account && { ...account, name: profile?.nickname || account.name, trainerCode: profile?.trainerCode };
+    : account && { ...account, name: profile?.nickname || pendingNick || account.name, trainerCode: profile?.trainerCode };
   const loading = firebaseEnabled && (!authReady || (!!account && (!adminReady || profile === undefined)));
   const needsProfile = firebaseEnabled && !!account && !loading && !registering && !(profile?.nickname && profile?.trainerCode);
 
@@ -108,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     registerEmail: async (nickname, trainerCode, email, pass) => {
       if (!auth) return;
       setRegistering(true); // evita mostrar "completa tu perfil" mientras se guarda
+      setPendingNick(nickname);
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, pass);
         await updateProfile(cred.user, { displayName: nickname });

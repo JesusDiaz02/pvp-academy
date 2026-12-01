@@ -6,8 +6,9 @@ import { deleteTeam, newTeamId, saveCoachNotes, saveTeam, useAllTeams } from '..
 import { teamDefense, teamOffense, TYPE_ES } from '../lib/typechart';
 import type { Team, TeamMember } from '../lib/types';
 import { LeagueSelect, Loading, PokeSearch, Sprite, TypeBadge } from '../components/ui';
+import { RULES_SOURCES, teamIssues, TEAM_MIN } from '../lib/playrules';
 
-const MAX_MEMBERS = 6;
+const MAX_MEMBERS = 6; // máximo de Play! Pokémon (mínimo 3 para torneos)
 
 export default function TeamEditor() {
   const { teamId = 'nuevo' } = useParams();
@@ -174,6 +175,15 @@ export default function TeamEditor() {
                 {p.chargedMoves.map(opt)}
               </select>
             </div>
+            <label className="check small">
+              <input
+                type="checkbox"
+                checked={!!m.buddy}
+                disabled={!canEdit}
+                onChange={(e) => update({ members: team.members.map((x, j) => (j === i ? { ...x, buddy: e.target.checked || undefined } : x)) })}
+              />
+              Mejor compañero (+1 nivel)
+            </label>
           </section>
         );
       })}
@@ -184,6 +194,8 @@ export default function TeamEditor() {
           <p className="muted small">Solo aparecen Pokémon elegibles en esta liga/copa.</p>
         </section>
       )}
+
+      {members.length > 0 && <RulesCheck issues={teamIssues(db, team.members)} size={team.members.length} />}
 
       {members.length > 0 && (
         <section className="card">
@@ -252,6 +264,27 @@ export default function TeamEditor() {
         {msg && <span className="small">{msg}</span>}
       </div>
     </div>
+  );
+}
+
+/** Validación contra el reglamento de Play! Pokémon (prohibidos, Pokédex repetida, mejor compañero). */
+function RulesCheck({ issues, size }: { issues: string[]; size: number }) {
+  return (
+    <section className={`card stack-sm ${issues.length ? 'rules-bad' : 'rules-ok'}`}>
+      <h4>{issues.length ? '⚠️ No cumple el reglamento de Play! Pokémon' : '✅ Cumple el reglamento de Play! Pokémon'}</h4>
+      {issues.length > 0 && (
+        <ul className="changes small">
+          {issues.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+      {size < TEAM_MIN && <p className="muted small">Para inscribirlo en un torneo necesita al menos {TEAM_MIN} Pokémon.</p>}
+      <p className="muted small">
+        Según el <a href={RULES_SOURCES.handbook} target="_blank" rel="noreferrer">manual de torneos de Pokémon GO</a> y la{' '}
+        <a href={RULES_SOURCES.banList} target="_blank" rel="noreferrer">lista de Pokémon que no pueden combatir</a> (revisada el {RULES_SOURCES.checkedAt}).
+      </p>
+    </section>
   );
 }
 

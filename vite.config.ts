@@ -7,20 +7,21 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/*.png'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'icons/*.png'],
       manifest: {
         name: 'PvP Academy',
         short_name: 'PvP Academy',
         description: 'Rankings, IVs y equipos de PvP de Pokémon GO para el grupo',
         lang: 'es',
         theme_color: '#14162b',
-        background_color: '#0f1124',
+        background_color: '#000000',
         display: 'standalone',
         start_url: '/',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          // Logo GO BAQ Squad; la versión maskable deja margen para los íconos redondos de Android
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

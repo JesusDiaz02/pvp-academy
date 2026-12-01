@@ -12,7 +12,6 @@ import {
   setStatus,
   standings,
   STATUS_ES,
-  TEAM_SIZE,
   useEntries,
   useMatches,
   usePlayers,
@@ -26,6 +25,7 @@ import {
 import type { TeamMember } from '../lib/types';
 import { Loading, MoveName, Sprite } from '../components/ui';
 import CopyCode from '../components/CopyCode';
+import { teamIssues, TEAM_MAX, TEAM_MIN } from '../lib/playrules';
 
 export default function TournamentDetail() {
   const { tid = '' } = useParams();
@@ -53,7 +53,7 @@ export default function TournamentDetail() {
           <span className={`pill status-${t.status}`}>{STATUS_ES[t.status]}</span>
         </div>
         <span className="muted small">
-          {leagueInfo(db, t.leagueId).title} · equipos de {TEAM_SIZE} · {players?.length ?? 0} inscritos
+          {leagueInfo(db, t.leagueId).title} · equipos de {TEAM_MIN} a {TEAM_MAX} · al mejor de 3 · {players?.length ?? 0} inscritos
         </span>
         {t.notes && <p className="small coach-text">{t.notes}</p>}
         {isAdmin && <CoachControls t={t} />}
@@ -122,7 +122,9 @@ function CoachControls({ t }: { t: Tournament }) {
 function MyRegistration({ t, uid, name, code, entry, db }: { t: Tournament; uid: string; name: string; code?: string; entry?: Entry; db: Db }) {
   const { teams } = useAllTeams();
   const mine = (teams ?? []).filter((x) => x.ownerId === uid);
-  const eligible = mine.filter((x) => x.leagueId === t.leagueId && x.members.length === TEAM_SIZE);
+  // Elegible = liga del torneo + reglamento de Play! Pokémon (3 a 6, prohibidos, Pokédex repetida, mejor compañero)
+  const legal = (x: (typeof mine)[number]) => x.leagueId === t.leagueId && teamIssues(db, x.members, { checkSize: true }).length === 0;
+  const eligible = mine.filter(legal);
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -149,7 +151,7 @@ function MyRegistration({ t, uid, name, code, entry, db }: { t: Tournament; uid:
         {outdated && (
           <p className="small warnbox">
             Editaste "{source!.name}" después de inscribirlo. Lo inscrito es la versión anterior.{' '}
-            {source!.leagueId === t.leagueId && source!.members.length === TEAM_SIZE && (
+            {legal(source!) && (
               <button className="btn small" disabled={busy} onClick={() => doRegister(source!.id)}>
                 Actualizar inscripción
               </button>
@@ -181,9 +183,9 @@ function MyRegistration({ t, uid, name, code, entry, db }: { t: Tournament; uid:
         <Loading />
       ) : eligible.length === 0 ? (
         <p className="small">
-          Necesitas un equipo de {TEAM_SIZE} Pokémon en <strong>{leagueInfo(db, t.leagueId).title}</strong>.{' '}
+          Necesitas un equipo de {TEAM_MIN} a {TEAM_MAX} Pokémon en <strong>{leagueInfo(db, t.leagueId).title}</strong> que cumpla el reglamento.{' '}
           <Link to="/equipos/nuevo">Crear equipo →</Link>
-          {mine.some((x) => x.leagueId === t.leagueId) && <span className="muted"> (tienes equipos de esta liga, pero no con {TEAM_SIZE} Pokémon)</span>}
+          {mine.some((x) => x.leagueId === t.leagueId) && <span className="muted"> (tienes equipos de esta liga, pero no cumplen: ábrelos para ver qué les falta)</span>}
         </p>
       ) : (
         <>
@@ -282,6 +284,13 @@ function Participants({ t, db, players, entries, seeAll, isAdmin }: { t: Tournam
               </summary>
               {e && seeAll ? (
                 <>
+                  {isAdmin && teamIssues(db, e.members, { checkSize: true }).length > 0 && (
+                    <ul className="changes small warnbox">
+                      {teamIssues(db, e.members, { checkSize: true }).map((x) => (
+                        <li key={x}>⚠️ {x}</li>
+                      ))}
+                    </ul>
+                  )}
                   <p className="small">
                     Código de entrenador: <CopyCode code={e.trainerCode} />
                   </p>
@@ -363,8 +372,15 @@ function MatchRow({ t, m, uid, isAdmin }: { t: Tournament; m: Match; uid?: strin
           {!m.winner ? (
             <>
               <select value={score} onChange={(e) => setScore(e.target.value)} aria-label="Marcador">
-                <option value="2-0">2-0</option>
-                <option value="2-1">2-1</option>
+                <optgroup label="Al mejor de 3">
+                  <option value="2-0">2-0</option>
+                  <option value="2-1">2-1</option>
+                </optgroup>
+                <optgroup label="Al mejor de 5 (finales)">
+                  <option value="3-0">3-0</option>
+                  <option value="3-1">3-1</option>
+                  <option value="3-2">3-2</option>
+                </optgroup>
                 <option value="">sin marcador</option>
               </select>
               <button className="btn small" disabled={busy} onClick={() => send(m.a)}>
@@ -374,10 +390,12 @@ function MatchRow({ t, m, uid, isAdmin }: { t: Tournament; m: Match; uid?: strin
                 Ganó {m.bName.split(' ')[0]}
               </button>
             </>
-          ) : (
+          ) : isAdmin ? (
             <button className="btn ghost small" disabled={busy} onClick={() => send(null)}>
               Corregir resultado
             </button>
+          ) : (
+            <span className="muted small">Resultado registrado. Si hay un error, avísale al coach.</span>
           )}
           {isAdmin && (
             <button

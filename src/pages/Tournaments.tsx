@@ -38,7 +38,7 @@ export default function Tournaments() {
               <span className={`pill status-${t.status}`}>{STATUS_ES[t.status]}</span>
             </div>
             <span className="muted small">
-              {leagueInfo(db, t.leagueId).title} · equipos de 6 · {new Date(t.createdAt).toLocaleDateString('es')}
+              {leagueInfo(db, t.leagueId).title} · {new Date(t.createdAt).toLocaleDateString('es')}
             </span>
           </Link>
         ))
@@ -73,7 +73,11 @@ function NewTournament({ uid, onDone }: { uid: string; onDone: () => void }) {
       <input required placeholder="Nombre (ej. Torneo de diciembre)" value={name} onChange={(e) => setName(e.target.value)} />
       <LeagueSelect db={db} value={leagueId} onChange={setLeagueId} />
       <textarea rows={2} placeholder="Notas: fechas, reglas, dónde se juegan las rondas…" value={notes} onChange={(e) => setNotes(e.target.value)} />
-      <p className="muted small">Los alumnos inscriben un equipo de 6 de esta liga. Sus equipos se revelan a los participantes cuando inicies el torneo.</p>
+      <p className="muted small">
+        Como en Play! Pokémon: cada alumno inscribe un equipo de 3 a 6 Pokémon de esta liga que cumpla el reglamento (sin prohibidos, sin repetir número de Pokédex,
+        máximo un mejor compañero) y en cada partida elige 3. Los encuentros son al mejor de 3 (finales al mejor de 5). Los torneos oficiales usan la Liga Super; los
+        equipos se revelan a los participantes cuando inicies el torneo.
+      </p>
       {err && <p className="error small">{err}</p>}
       <div className="row-between">
         <button className="btn" disabled={busy || !name.trim()}>

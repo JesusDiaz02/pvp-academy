@@ -12,7 +12,6 @@ import type { Team, TeamMember } from './types';
  */
 export type TournamentStatus = 'inscripcion' | 'en_curso' | 'terminado';
 export const STATUS_ES: Record<TournamentStatus, string> = { inscripcion: 'Inscripción abierta', en_curso: 'En curso', terminado: 'Terminado' };
-export const TEAM_SIZE = 6;
 
 export type Tournament = { id: string; name: string; leagueId: string; status: TournamentStatus; notes?: string; createdBy: string; createdAt: number };
 export type Player = { uid: string; name: string; at: number };
