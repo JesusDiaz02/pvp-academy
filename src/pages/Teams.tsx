@@ -7,7 +7,7 @@ import { Loading, Sprite } from '../components/ui';
 
 export default function Teams() {
   const { data: db, error } = useDb();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { teams, error: tErr } = useAllTeams();
   const [onlyMine, setOnlyMine] = useState(true);
   const [owner, setOwner] = useState('');
@@ -25,14 +25,20 @@ export default function Teams() {
           + Nuevo equipo
         </Link>
       </div>
-      <div className="tabs">
-        <button className={onlyMine ? 'active' : ''} onClick={() => setOnlyMine(true)}>
-          Mis equipos
-        </button>
-        <button className={!onlyMine ? 'active' : ''} onClick={() => setOnlyMine(false)}>
-          Del grupo
-        </button>
-      </div>
+      {isAdmin ? (
+        <div className="tabs">
+          <button className={onlyMine ? 'active' : ''} onClick={() => setOnlyMine(true)}>
+            Mis equipos
+          </button>
+          <button className={!onlyMine ? 'active' : ''} onClick={() => setOnlyMine(false)}>
+            Del grupo
+          </button>
+        </div>
+      ) : (
+        <p className="muted small">
+          Tus equipos son privados (solo tú y los coaches los ven). Los equipos de los demás se ven en los <Link to="/torneos">torneos</Link> cuando empiezan.
+        </p>
+      )}
       {!onlyMine && owners.length > 1 && (
         <select value={owner} onChange={(e) => setOwner(e.target.value)}>
           <option value="">Todos los entrenadores ({teams?.length ?? 0} equipos)</option>

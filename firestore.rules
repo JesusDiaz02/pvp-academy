@@ -21,16 +21,22 @@ service cloud.firestore {
     }
 
     // Perfil de cada usuario (nombre, correo, foto) para el panel del coach.
+    // nickname (Pokémon GO: letras y números, hasta 15) y trainerCode (12 dígitos) se validan aquí.
     match /users/{uid} {
+      function validTrainer(d) {
+        return (!('nickname' in d) || (d.nickname is string && d.nickname.matches('^[A-Za-z0-9]{1,15}$')))
+            && (!('trainerCode' in d) || (d.trainerCode is string && d.trainerCode.matches('^[0-9]{12}$')));
+      }
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow write: if signedIn() && request.auth.uid == uid;
+      allow write: if signedIn() && request.auth.uid == uid && validTrainer(request.resource.data);
     }
 
-    // Equipos: cualquier usuario autenticado del grupo puede verlos.
+    // Equipos: cada alumno ve solo los suyos; los coaches ven todos.
+    // (Los equipos de otros alumnos solo se ven como copia inscrita en un torneo iniciado.)
     // El dueño crea, edita y borra los suyos, pero no toca el comentario del coach.
     // El coach puede editar, comentar y borrar cualquiera, sin cambiar de dueño.
     match /teams/{teamId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
                     && !request.resource.data.keys().hasAny(coachFields());
       allow update: if signedIn() && request.resource.data.ownerId == resource.data.ownerId && (
@@ -39,6 +45,51 @@ service cloud.firestore {
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(coachFields()))
                     );
       allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Torneos: los crea y maneja un coach. Ver src/lib/tournaments.ts.
+    match /tournaments/{tid} {
+      function tour() { return get(/databases/$(database)/documents/tournaments/$(tid)).data; }
+      function isOpen() { return tour().status == 'inscripcion'; }
+      function isPlayer() { return exists(/databases/$(database)/documents/tournaments/$(tid)/players/$(request.auth.uid)); }
+
+      allow read: if signedIn();
+      allow create: if isAdmin() && request.resource.data.status == 'inscripcion';
+      allow update: if isAdmin() && request.resource.data.status in ['inscripcion', 'en_curso', 'terminado'];
+      allow delete: if isAdmin();
+
+      // Quién está inscrito (solo nombre): lo ve todo el grupo.
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == uid && isOpen() && request.resource.data.uid == uid;
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid && isOpen());
+      }
+
+      // Equipo inscrito: tu propio equipo siempre; el de los demás solo si eres
+      // participante y el torneo ya empezó (o si eres coach).
+      match /entries/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || (!isOpen() && isPlayer()));
+        allow create, update: if signedIn() && request.auth.uid == uid && isOpen()
+                              && request.resource.data.uid == uid
+                              && (!('trainerCode' in request.resource.data) || request.resource.data.trainerCode.matches('^[0-9]{12}$'))
+                              && request.resource.data.leagueId == tour().leagueId
+                              && request.resource.data.members.size() == 6;
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid && isOpen());
+      }
+
+      // Combates: los arma el coach; cualquiera de los dos jugadores reporta el
+      // ganador mientras el torneo está en curso; el coach puede corregir todo.
+      match /matches/{mid} {
+        allow read: if signedIn();
+        allow create, delete: if isAdmin();
+        allow update: if isAdmin() || (
+          signedIn() && tour().status == 'en_curso'
+          && request.auth.uid in [resource.data.a, resource.data.b]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['winner', 'score', 'reportedBy', 'reportedAt'])
+          && (request.resource.data.winner == null || request.resource.data.winner in [resource.data.a, resource.data.b])
+          && request.resource.data.reportedBy == request.auth.uid
+        );
+      }
     }
 
     match /{document=**} {

@@ -11,6 +11,10 @@ import TeamEditor from './pages/TeamEditor';
 import Login from './pages/Login';
 import CoachPanel from './pages/CoachPanel';
 import Novedades from './pages/Novedades';
+import Profile from './pages/Profile';
+import TypeChart from './pages/TypeChart';
+import Tournaments from './pages/Tournaments';
+import TournamentDetail from './pages/TournamentDetail';
 
 const NAV = [
   { to: '/', label: 'Inicio', icon: '🏠' },
@@ -18,10 +22,11 @@ const NAV = [
   { to: '/pokedex', label: 'Pokédex', icon: '📖' },
   { to: '/ivs', label: 'IVs', icon: '🧮' },
   { to: '/equipos', label: 'Equipos', icon: '🛡️' },
+  { to: '/torneos', label: 'Torneos', icon: '🏟️' },
 ];
 
 export default function App() {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, needsProfile } = useAuth();
   return (
     <div className="app">
       <header className="topbar">
@@ -37,7 +42,9 @@ export default function App() {
                   Coach
                 </NavLink>
               )}
-              <span className="muted small">{user.name}</span>
+              <NavLink to="/perfil" className="muted small" title="Mi perfil">
+                {user.name}
+              </NavLink>
               <button className="btn ghost small" onClick={logout}>
                 Salir
               </button>
@@ -52,6 +59,9 @@ export default function App() {
       </header>
 
       <main className="content">
+        {needsProfile ? (
+          <Profile first />
+        ) : (
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/rankings" element={<Rankings />} />
@@ -64,9 +74,14 @@ export default function App() {
           <Route path="/equipos/:teamId" element={<RequireUser><TeamEditor /></RequireUser>} />
           <Route path="/coach" element={<RequireUser><CoachPanel /></RequireUser>} />
           <Route path="/novedades" element={<Novedades />} />
+          <Route path="/tipos" element={<TypeChart />} />
+          <Route path="/torneos" element={<RequireUser><Tournaments /></RequireUser>} />
+          <Route path="/torneos/:tid" element={<RequireUser><TournamentDetail /></RequireUser>} />
           <Route path="/login" element={<Login />} />
+          <Route path="/perfil" element={<RequireUser><Profile /></RequireUser>} />
           <Route path="*" element={<p>Página no encontrada.</p>} />
         </Routes>
+        )}
       </main>
 
       <nav className="bottomnav">

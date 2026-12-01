@@ -65,6 +65,11 @@ export default function Home() {
           <strong>Pokédex PvP</strong>
           <span className="muted small">Stats y movimientos con datos de PvP</span>
         </Link>
+        <Link to="/tipos" className="card tile">
+          <span className="tile-icon">🎨</span>
+          <strong>Tabla de tipos</strong>
+          <span className="muted small">Debilidades y resistencias de cualquier tipo o combinación</span>
+        </Link>
         <Link to="/novedades" className="card tile">
           <span className="tile-icon">📰</span>
           <strong>Novedades</strong>

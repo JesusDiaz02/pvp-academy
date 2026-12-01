@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { firebaseEnabled } from '../lib/firebase';
+import TrainerFields from '../components/TrainerFields';
+import { trainerValid } from '../lib/roles';
 
 export default function Login() {
   const { user, loginGoogle, loginEmail, registerEmail } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [code, setCode] = useState('');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [err, setErr] = useState('');
@@ -34,13 +37,15 @@ export default function Login() {
         className="stack-sm"
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => (mode === 'login' ? loginEmail(email, pass) : registerEmail(name, email, pass)))();
+          run(() => (mode === 'login' ? loginEmail(email, pass) : registerEmail(nickname, code, email, pass)))();
         }}
       >
-        {mode === 'register' && <input required placeholder="Nombre de entrenador" value={name} onChange={(e) => setName(e.target.value)} />}
+        {mode === 'register' && <TrainerFields nickname={nickname} code={code} onNickname={setNickname} onCode={setCode} />}
         <input required type="email" placeholder="Correo" value={email} onChange={(e) => setEmail(e.target.value)} />
         <input required type="password" minLength={6} placeholder="Contraseña" value={pass} onChange={(e) => setPass(e.target.value)} />
-        <button className="btn">{mode === 'login' ? 'Entrar' : 'Registrarme'}</button>
+        <button className="btn" disabled={mode === 'register' && !trainerValid(nickname, code)}>
+          {mode === 'login' ? 'Entrar' : 'Registrarme'}
+        </button>
       </form>
       {err && <p className="error small">{err}</p>}
       <button className="btn ghost small" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>

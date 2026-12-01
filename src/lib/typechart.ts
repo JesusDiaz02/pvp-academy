@@ -57,3 +57,30 @@ export function teamOffense(moveTypes: string[]) {
     covered: moveTypes.some((mt) => effectiveness(mt, [def]) > 1),
   }));
 }
+
+/** Multiplicador de un tipo atacante contra UN tipo defensor, en GO. */
+export const goMult = (attackType: string, defenderType: string) => GO_MULT[CHART[attackType]?.[defenderType] ?? 1];
+/** Valor en los juegos principales (2, 0.5, 0): sirve para explicar las "inmunidades". */
+export const baseMult = (attackType: string, defenderType: string) => CHART[attackType]?.[defenderType] ?? 1;
+
+export type Matchup = { atk: string; mult: number; parts: { def: string; mult: number; immune: boolean }[] };
+
+/** Para cada tipo atacante: multiplicador total contra la combinación y de dónde sale. */
+export function defensiveMatchups(defTypes: string[]): Matchup[] {
+  return TYPES.map((atk) => ({
+    atk,
+    mult: effectiveness(atk, defTypes),
+    parts: defTypes.map((def) => ({ def, mult: goMult(atk, def), immune: baseMult(atk, def) === 0 })),
+  }));
+}
+
+/** Categorías de multiplicador, de más a menos daño recibido. */
+export const MULT_GROUPS = [
+  { min: 2.5, label: 'Doble debilidad', kind: 'weak' },
+  { min: 1.5, max: 2.5, label: 'Débil', kind: 'weak' },
+  { min: 0.6, max: 0.7, label: 'Resiste', kind: 'resist' },
+  { min: 0.35, max: 0.4, label: 'Resiste mucho', kind: 'resist' },
+  { min: 0, max: 0.3, label: 'Resistencia extrema', kind: 'resist' },
+] as const;
+
+export const fmtMult = (m: number) => `×${m >= 1 ? m.toFixed(2).replace(/0$/, '') : m.toFixed(3).replace(/0+$/, '')}`;

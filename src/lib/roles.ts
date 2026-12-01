@@ -9,7 +9,21 @@ import { db } from './firebase';
  */
 export const OWNER_UID = 'qsp7cmINILQWefLZ6ZavUcBIQYB2';
 
-export type Profile = { uid: string; name: string; email?: string; photo?: string; lastLogin?: number };
+/** name = nombre de la cuenta (Google/correo); nickname y trainerCode = datos de Pokémon GO. */
+export type Profile = { uid: string; name: string; email?: string; photo?: string; lastLogin?: number; nickname?: string; trainerCode?: string };
+
+/** Nickname de Pokémon GO: solo letras y números, hasta 15 (igual que en el juego). */
+export const NICK_RE = /^[A-Za-z0-9]{1,15}$/;
+/** Código de entrenador: 12 dígitos (se guarda sin espacios). */
+export const codeDigits = (s: string) => s.replace(/\D/g, '').slice(0, 12);
+export const formatCode = (s?: string) => (s ? codeDigits(s).replace(/(\d{4})(?=\d)/g, '$1 ') : '');
+export const validCode = (s: string) => codeDigits(s).length === 12;
+export const trainerValid = (nickname: string, code: string) => NICK_RE.test(nickname) && validCode(code);
+
+export async function saveTrainerInfo(uid: string, nickname: string, trainerCode: string) {
+  if (!db) return;
+  await setDoc(doc(db, 'users', uid), { nickname: nickname.trim(), trainerCode: codeDigits(trainerCode) }, { merge: true });
+}
 export type Coach = { uid: string; name?: string; grantedAt?: number };
 
 /** Perfil público dentro del grupo; cada usuario escribe el suyo al iniciar sesión. */

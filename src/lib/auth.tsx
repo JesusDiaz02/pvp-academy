@@ -10,9 +10,10 @@ import {
 } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db, firebaseEnabled } from './firebase';
-import { OWNER_UID, saveProfile } from './roles';
+import { codeDigits, OWNER_UID, saveProfile, saveTrainerInfo, type Profile } from './roles';
 
-export type AppUser = { uid: string; name: string; email?: string; photo?: string };
+/** name = nickname de Pokémon GO si ya lo puso; si no, el nombre de la cuenta. */
+export type AppUser = { uid: string; name: string; email?: string; photo?: string; trainerCode?: string };
 
 type AuthCtx = {
   user: AppUser | null;
@@ -21,66 +22,102 @@ type AuthCtx = {
   isAdmin: boolean;
   /** Coach principal: el único que nombra o quita coaches. */
   isOwner: boolean;
+  /** Le falta el nickname o el código de entrenador: hay que pedírselos antes de usar la app. */
+  needsProfile: boolean;
+  profile: Profile | null;
   loginGoogle: () => Promise<void>;
   loginEmail: (email: string, pass: string) => Promise<void>;
-  registerEmail: (name: string, email: string, pass: string) => Promise<void>;
+  registerEmail: (nickname: string, trainerCode: string, email: string, pass: string) => Promise<void>;
+  saveTrainer: (nickname: string, trainerCode: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
 const LOCAL_USER: AppUser = { uid: 'local', name: 'Entrenador local' };
+type AccountUser = { uid: string; name: string; email?: string; photo?: string };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AppUser | null>(firebaseEnabled ? null : LOCAL_USER);
-  const [loading, setLoading] = useState(firebaseEnabled);
+  const [account, setAccount] = useState<AccountUser | null>(null);
+  const [authReady, setAuthReady] = useState(!firebaseEnabled);
   const [isAdmin, setIsAdmin] = useState(!firebaseEnabled);
+  const [adminReady, setAdminReady] = useState(false);
+  /** undefined = cargando; null = todavía no tiene documento de perfil. */
+  const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  const [registering, setRegistering] = useState(false);
 
   useEffect(() => {
     if (!auth) return;
     return onAuthStateChanged(auth, (u) => {
-      const appUser = u ? { uid: u.uid, name: u.displayName || u.email?.split('@')[0] || 'Entrenador', email: u.email ?? undefined, photo: u.photoURL ?? undefined } : null;
-      setUser(appUser);
-      if (appUser) saveProfile(appUser).catch(() => {});
-      if (!appUser) {
+      const a = u ? { uid: u.uid, name: u.displayName || u.email?.split('@')[0] || 'Entrenador', email: u.email ?? undefined, photo: u.photoURL ?? undefined } : null;
+      setAccount(a);
+      setAuthReady(true);
+      if (a) saveProfile(a).catch(() => {});
+      else {
         setIsAdmin(false);
-        setLoading(false);
+        setProfile(undefined);
       }
     });
   }, []);
 
-  // Rol de coach en vivo: si el coach principal te lo da o te lo quita, cambia al instante.
+  // Rol de coach y perfil, en vivo.
   useEffect(() => {
-    if (!db || !user) return;
-    return onSnapshot(
-      doc(db, 'admins', user.uid),
+    if (!db || !account) return;
+    setAdminReady(false);
+    setProfile(undefined);
+    const offAdmin = onSnapshot(
+      doc(db, 'admins', account.uid),
       (d) => {
         setIsAdmin(d.exists());
-        setLoading(false);
+        setAdminReady(true);
       },
       () => {
         setIsAdmin(false);
-        setLoading(false);
+        setAdminReady(true);
       },
     );
-  }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+    const offProfile = onSnapshot(
+      doc(db, 'users', account.uid),
+      (d) => setProfile(d.exists() ? ({ ...(d.data() as Profile), uid: d.id } as Profile) : null),
+      () => setProfile(null),
+    );
+    return () => {
+      offAdmin();
+      offProfile();
+    };
+  }, [account?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const user: AppUser | null = !firebaseEnabled
+    ? LOCAL_USER
+    : account && { ...account, name: profile?.nickname || account.name, trainerCode: profile?.trainerCode };
+  const loading = firebaseEnabled && (!authReady || (!!account && (!adminReady || profile === undefined)));
+  const needsProfile = firebaseEnabled && !!account && !loading && !registering && !(profile?.nickname && profile?.trainerCode);
 
   const value: AuthCtx = {
     user,
     loading,
     isAdmin,
-    isOwner: firebaseEnabled ? user?.uid === OWNER_UID : true,
+    isOwner: firebaseEnabled ? account?.uid === OWNER_UID : true,
+    needsProfile,
+    profile: profile ?? null,
     loginGoogle: async () => {
       if (auth) await signInWithPopup(auth, new GoogleAuthProvider());
     },
     loginEmail: async (email, pass) => {
       if (auth) await signInWithEmailAndPassword(auth, email, pass);
     },
-    registerEmail: async (name, email, pass) => {
+    registerEmail: async (nickname, trainerCode, email, pass) => {
       if (!auth) return;
-      const cred = await createUserWithEmailAndPassword(auth, email, pass);
-      await updateProfile(cred.user, { displayName: name });
-      setUser({ uid: cred.user.uid, name, email });
-      await saveProfile({ uid: cred.user.uid, name, email }).catch(() => {});
+      setRegistering(true); // evita mostrar "completa tu perfil" mientras se guarda
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        await updateProfile(cred.user, { displayName: nickname });
+        await saveProfile({ uid: cred.user.uid, name: nickname, email, nickname, trainerCode: codeDigits(trainerCode) });
+      } finally {
+        setRegistering(false);
+      }
+    },
+    saveTrainer: async (nickname, trainerCode) => {
+      if (account) await saveTrainerInfo(account.uid, nickname, trainerCode);
     },
     logout: async () => {
       if (auth) await signOut(auth);

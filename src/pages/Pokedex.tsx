@@ -25,7 +25,12 @@ export default function Pokedex() {
   if (!db) return <Loading error={error} />;
   return (
     <div className="stack">
-      <h2>Pokédex PvP</h2>
+      <div className="row-between">
+        <h2>Pokédex PvP</h2>
+        <Link to="/tipos" className="small">
+          🎨 Tabla de tipos →
+        </Link>
+      </div>
       <div className="filters">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o número…" />
         <select value={type} onChange={(e) => setType(e.target.value)}>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { useAuth } from './auth';
 import { db } from './firebase';
 import type { Team } from './types';
 
@@ -38,16 +39,24 @@ export async function deleteTeam(id: string) {
   else lsWrite(lsRead().filter((x) => x.id !== id));
 }
 
-/** Todos los equipos del grupo, más recientes primero. */
+/**
+ * Equipos visibles para el usuario, más recientes primero: un coach ve los de
+ * todos; un alumno solo los suyos (las reglas de Firestore lo exigen así).
+ * Los equipos de otros alumnos solo se ven dentro de un torneo iniciado.
+ */
 export function useAllTeams() {
+  const { user, isAdmin } = useAuth();
+  const uid = user?.uid;
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [error, setError] = useState<string>();
   useEffect(() => {
     if (db) {
-      const q = query(collection(db, 'teams'), orderBy('updatedAt', 'desc'));
+      if (!uid) return;
+      setTeams(null);
+      const q = isAdmin ? collection(db, 'teams') : query(collection(db, 'teams'), where('ownerId', '==', uid));
       return onSnapshot(
         q,
-        (snap) => setTeams(snap.docs.map((d) => d.data() as Team)),
+        (snap) => setTeams(snap.docs.map((d) => d.data() as Team).sort((a, b) => b.updatedAt - a.updatedAt)),
         (e) => setError(e.message),
       );
     }
@@ -55,6 +64,6 @@ export function useAllTeams() {
     load();
     window.addEventListener('teams-changed', load);
     return () => window.removeEventListener('teams-changed', load);
-  }, []);
+  }, [uid, isAdmin]);
   return { teams, error };
 }

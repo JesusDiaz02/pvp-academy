@@ -5,6 +5,7 @@ import { firebaseEnabled } from '../lib/firebase';
 import { OWNER_UID, setCoach, useCoaches, useProfiles, type Profile } from '../lib/roles';
 import { useAllTeams } from '../lib/teams';
 import { Loading } from '../components/ui';
+import CopyCode from '../components/CopyCode';
 
 export default function CoachPanel() {
   const { isAdmin, isOwner } = useAuth();
@@ -21,15 +22,16 @@ export default function CoachPanel() {
   const coachIds = new Set((coaches ?? []).map((c) => c.uid));
   const teamCount = (uid: string) => (teams ?? []).filter((t) => t.ownerId === uid).length;
   const role = (uid: string) => (uid === OWNER_UID ? 0 : coachIds.has(uid) ? 1 : 2);
-  const list = [...profiles].sort((a, b) => role(a.uid) - role(b.uid) || a.name.localeCompare(b.name));
+  const shown = (p: Profile) => p.nickname || p.name;
+  const list = [...profiles].sort((a, b) => role(a.uid) - role(b.uid) || shown(a).localeCompare(shown(b)));
 
   const toggle = async (p: Profile) => {
     const on = !coachIds.has(p.uid);
-    if (!confirm(on ? `¿Hacer coach a ${p.name}? Podrá editar, comentar y borrar equipos de todos.` : `¿Quitarle el rol de coach a ${p.name}?`)) return;
+    if (!confirm(on ? `¿Hacer coach a ${shown(p)}? Podrá editar, comentar y borrar equipos de todos.` : `¿Quitarle el rol de coach a ${shown(p)}?`)) return;
     setBusy(p.uid);
     setMsg('');
     try {
-      await setCoach(p.uid, p.name, on);
+      await setCoach(p.uid, shown(p), on);
     } catch (e) {
       setMsg(`⚠️ ${(e as Error).message}`);
     } finally {
@@ -52,11 +54,15 @@ export default function CoachPanel() {
           const n = teamCount(p.uid);
           return (
             <div key={p.uid} className="card userrow">
-              {p.photo ? <img className="avatar" src={p.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">{p.name[0]?.toUpperCase()}</span>}
+              {p.photo ? <img className="avatar" src={p.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">{shown(p)[0]?.toUpperCase()}</span>}
               <div className="userrow-main">
-                <strong>{p.name}</strong>{' '}
+                <strong>{shown(p)}</strong>{' '}
                 {p.uid === OWNER_UID ? <span className="pill coach-pill">Coach principal</span> : coachIds.has(p.uid) ? <span className="pill coach-pill">Coach</span> : <span className="pill">Alumno</span>}
-                <div className="muted small">{p.email}</div>
+                <div className="muted small">
+                  {p.nickname && p.name !== p.nickname ? `${p.name} · ` : ''}
+                  {p.email}
+                </div>
+                <CopyCode code={p.trainerCode} />
                 <div className="muted small">
                   {n} {n === 1 ? 'equipo' : 'equipos'}
                   {p.lastLogin ? ` · última vez ${new Date(p.lastLogin).toLocaleDateString('es')}` : ''}

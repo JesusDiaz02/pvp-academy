@@ -170,3 +170,69 @@ td { padding: .35rem .3rem; border-bottom: 1px solid #22264a; }
 .warnbox { background: #3a2e05; border: 1px solid #6b5a12; border-radius: 10px; padding: .5rem .7rem; margin: 0; }
 .news .row-between { flex-wrap: nowrap; align-items: flex-start; }
 .stack-sm > p, .stack-sm > h3, .stack-sm > h4 { margin: 0; }
+
+/* Tablas de debilidades / resistencias */
+.mtable { width: 100%; border-collapse: collapse; }
+.mtable caption { text-align: left; padding: .3rem 0; font-weight: 600; }
+.mtable th, .mtable td { padding: .45rem .4rem; border-bottom: 1px solid #262b55; text-align: left; vertical-align: middle; }
+.mtable tr:last-child th, .mtable tr:last-child td { border-bottom: 0; }
+.mtable > tbody > tr > th { width: 7.5rem; font-weight: 500; }
+.mtable > tbody > tr > th .small { display: block; color: var(--muted); }
+.mtable td .type { margin: .1rem .2rem .1rem 0; }
+.mult { display: inline-block; font-weight: 800; font-size: 1rem; }
+.mult.weak { color: var(--danger); }
+.mult.resist { color: var(--ok); }
+.mitem { display: inline-flex; align-items: center; gap: .15rem; margin-right: .3rem; }
+.mtable.why th { font-size: .78rem; color: var(--muted); font-weight: 600; width: auto; }
+.mtable.why td:nth-child(2) { font-weight: 700; white-space: nowrap; }
+details > summary { cursor: pointer; color: var(--accent); margin: .2rem 0; }
+
+/* Página de tabla de tipos */
+.typepicker { display: flex; flex-wrap: wrap; gap: .3rem; }
+.typepick { background: none; border: 2px solid transparent; border-radius: 8px; padding: 2px; cursor: pointer; opacity: .55; }
+.typepick.on { border-color: var(--accent); opacity: 1; }
+.typepick .type { margin: 0; }
+.chartwrap { overflow-x: auto; }
+.fullchart { border-collapse: collapse; font-size: .7rem; margin: 0 auto; }
+.fullchart th, .fullchart td { padding: 0; text-align: center; }
+.fullchart th .type { font-size: .55rem; padding: .05rem .15rem; margin: 1px; display: inline-block; min-width: 1.9rem; }
+.fullchart thead th .vert { writing-mode: vertical-rl; transform: rotate(180deg); min-width: 0; padding: .2rem 0; width: 13px; }
+.fullchart .corner { font-size: .5rem; color: var(--muted); line-height: 1.1; }
+.fullchart td.cell { width: 15px; min-width: 15px; height: 17px; border: 1px solid #262b55; font-size: .5rem; line-height: 1; }
+.cell.weak { background: #1f5a2c; color: #9ff0b0; }
+.cell.resist { background: #5a1f24; color: #ffb3b8; }
+.cell.immune { background: #2a0d10; color: #ff6b74; }
+span.cell { padding: 0 .3rem; border-radius: 4px; }
+.fullchart tr.hl th .type, .fullchart th.hl .type { outline: 2px solid var(--accent); }
+.fullchart tr.hl td.cell, .fullchart td.hlc { box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* Torneos */
+.status-inscripcion { background: #1b3a5c; color: #9cc9ff; }
+.status-en_curso { background: #1f5a2c; color: #9ff0b0; }
+.status-terminado { background: var(--card2); color: var(--muted); }
+.coachbar { border-top: 1px solid #262b55; padding-top: .6rem; }
+.entrylist { display: flex; flex-direction: column; gap: .35rem; }
+.entrymon { display: flex; align-items: center; gap: .5rem; }
+.participant { border-bottom: 1px solid #262b55; padding: .4rem 0; }
+.participant:last-child { border-bottom: 0; }
+.participant > summary { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; color: var(--text); }
+.participant[open] > summary { margin-bottom: .4rem; }
+.teamsprites.inline { gap: 0; }
+.match { background: var(--card2); border-radius: 10px; padding: .5rem .6rem; display: flex; flex-direction: column; gap: .4rem; }
+.match-main { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem; }
+.match-main .side:last-child { text-align: right; }
+.side.won { color: var(--accent); font-weight: 700; }
+.side.lost { color: var(--muted); }
+.vs { font-weight: 800; color: var(--muted); font-size: .85rem; }
+.match-actions { display: flex; gap: .35rem; flex-wrap: wrap; align-items: center; }
+.match-actions select { width: auto; padding: .25rem .4rem; font-size: .8rem; }
+.addmatch { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; border-top: 1px solid #262b55; padding-top: .6rem; }
+.addmatch select { flex: 1 1 140px; }
+.addmatch input[type=number] { width: 4rem; }
+.standings td, .standings th { text-align: center; }
+.standings td:nth-child(2), .standings th:nth-child(2) { text-align: left; }
+.bottomnav a { padding: .2rem .25rem; }
+.field { display: flex; flex-direction: column; gap: .2rem; }
+.code { font-family: ui-monospace, monospace; letter-spacing: .03em; }
+.copycode { display: inline-flex; align-items: center; gap: .3rem; }
+.copycode .btn { padding: .05rem .35rem; }

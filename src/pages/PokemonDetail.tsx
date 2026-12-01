@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { loadRankings, moveStats, useDb, leagueShort } from '../lib/data';
 import { rankAllIVs } from '../lib/pvpmath';
-import { effectiveness, TYPES } from '../lib/typechart';
+import TypeMatchups from '../components/TypeMatchups';
 import type { RankingEntry } from '../lib/types';
 import { LeagueSelect, Loading, MoveName, Sprite, TypeBadge } from '../components/ui';
 
@@ -35,8 +35,6 @@ export default function PokemonDetail() {
 
   const league = db.leagueById.get(leagueId)!;
   const elite = new Set(p.eliteMoves ?? []);
-  const weak = TYPES.map((t) => ({ t, m: effectiveness(t, p.types) })).filter((x) => x.m > 1).sort((a, b) => b.m - a.m);
-  const resist = TYPES.map((t) => ({ t, m: effectiveness(t, p.types) })).filter((x) => x.m < 1).sort((a, b) => a.m - b.m);
   const r1 = league.cp < 10000 ? rankAllIVs(p.baseStats, league.cp, 50)[0] : null;
   const maxBase = 300;
 
@@ -197,25 +195,13 @@ export default function PokemonDetail() {
       </section>
 
       <section className="card">
-        <h3>Debilidades y resistencias</h3>
-        <p className="small">
-          <span className="muted">Débil a: </span>
-          {weak.map((x) => (
-            <span key={x.t}>
-              <TypeBadge type={x.t} />
-              <span className="small">×{x.m.toFixed(2)} </span>
-            </span>
-          ))}
-        </p>
-        <p className="small">
-          <span className="muted">Resiste: </span>
-          {resist.map((x) => (
-            <span key={x.t}>
-              <TypeBadge type={x.t} />
-              <span className="small">×{x.m.toFixed(2)} </span>
-            </span>
-          ))}
-        </p>
+        <div className="row-between">
+          <h3>Debilidades y resistencias</h3>
+          <Link to={`/tipos?t=${p.types.join(',')}`} className="small">
+            Tabla de tipos →
+          </Link>
+        </div>
+        <TypeMatchups types={p.types} />
       </section>
     </div>
   );

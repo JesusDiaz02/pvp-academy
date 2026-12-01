@@ -19,6 +19,16 @@ npm run dev
 
 Sin `.env`, la app corre en **modo local**: no hay login y los equipos se guardan en el navegador.
 
+### Probar sin tocar el proyecto real (emulador)
+
+Requiere Java 21+. En una terminal `npm run emulators`; en otra:
+
+```bash
+VITE_USE_EMULATORS=1 VITE_FIREBASE_API_KEY=fake VITE_FIREBASE_PROJECT_ID=demo-pvp npm run dev
+```
+
+Usa usuarios y datos de prueba que viven solo en tu máquina, con las mismas reglas de `firestore.rules`.
+
 ## Scripts
 
 | Comando | Qué hace |
@@ -26,6 +36,7 @@ Sin `.env`, la app corre en **modo local**: no hay login y los equipos se guarda
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` | Compila a `dist/` |
 | `npm run sync-data` | Descarga los datos actualizados de PvPoke a `public/data/` |
+| `npm run emulators` | Emuladores locales de Auth y Firestore (proyecto `demo-pvp`) |
 | `npm run deploy` | Compila y publica en Firebase (hosting, reglas y login) |
 
 ## Actualización automática de datos
