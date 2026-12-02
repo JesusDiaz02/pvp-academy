@@ -1,4 +1,4 @@
-# Revisa los datos de PvPoke una vez al día. Si algo cambió:
+# Revisa los datos de PvPoke cada 6 horas. Si algo cambió:
 #   1. guarda los datos nuevos y las novedades (public/data/changelog.json) en el repo,
 #   2. publica la app en Firebase Hosting,
 #   3. si el cambio es importante (copa nueva/terminada, ajuste de ataques, Game Master),
@@ -8,7 +8,7 @@ name: Sincronizar PvPoke
 
 on:
   schedule:
-    - cron: '0 11 * * *' # todos los días, 11:00 UTC
+    - cron: '17 */6 * * *' # cada 6 horas (00:17, 06:17, 12:17 y 18:17 UTC)
   workflow_dispatch:
     inputs:
       deploy:

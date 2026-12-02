@@ -41,7 +41,7 @@ Usa usuarios y datos de prueba que viven solo en tu máquina, con las mismas reg
 
 ## Actualización automática de datos
 
-`.github/workflows/sync-pvpoke.yml` corre todos los días a las 11:00 UTC (o a mano desde **Actions → Sincronizar PvPoke → Run workflow**):
+`.github/workflows/sync-pvpoke.yml` corre cada 6 horas (o a mano desde **Actions → Sincronizar PvPoke → Run workflow**):
 
 1. `npm run sync-data` descarga los datos de PvPoke y los compara con los del repo. Si no cambió nada, no hace nada más.
 2. Si cambió algo, agrega una entrada a `public/data/changelog.json` (se ve en la app en **Novedades** y como aviso en el inicio), hace commit y publica en Firebase Hosting.
