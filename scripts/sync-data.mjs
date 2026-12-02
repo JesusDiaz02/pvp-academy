@@ -6,6 +6,7 @@
 // Uso: npm run sync-data
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildMoveNames } from './move-names.mjs';
 
 const BASE = 'https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data';
 const OUT = join(import.meta.dirname, '..', 'public', 'data');
@@ -146,7 +147,19 @@ async function main() {
   const newMoves = prev ? moves.filter((m) => !prevMoves.has(m.moveId)).map((m) => m.name) : [];
   const gamemasterChanged = prev?.meta?.gamemasterTimestamp !== gm.timestamp;
 
-  const changed = !prev || gamemasterChanged || added.length || removed.length || toWrite.size || newPokemon.length || moveChanges.length;
+  // Nombres de ataques en español (España / Latinoamérica). Si falla la descarga, se
+  // conservan los anteriores: no es motivo para dejar de actualizar el resto.
+  let moveNames = prev?.moveNames ?? null;
+  try {
+    const r = await buildMoveNames(moves);
+    moveNames = r.names;
+    console.log(`Nombres en español: ${Object.keys(r.names.es).length} ataques${r.missing.length ? ` (sin traducir: ${r.missing.join(', ')})` : ''}`);
+  } catch (e) {
+    console.warn(`  ✗ Nombres en español: ${e.message} (se conservan los anteriores)`);
+  }
+  const namesChanged = JSON.stringify(moveNames) !== JSON.stringify(prev?.moveNames ?? null);
+
+  const changed = !prev || gamemasterChanged || namesChanged || added.length || removed.length || toWrite.size || newPokemon.length || moveChanges.length;
   if (!changed) {
     console.log('Sin cambios respecto a la copia actual. No se modificó nada.');
     await setOutput(false, '');
@@ -167,11 +180,13 @@ async function main() {
     leaguesUpdated: rankingChanges.length,
   };
   const changelog = (await readJson(join(OUT, 'changelog.json'))) ?? [];
-  changelog.unshift(entry);
+  // Si solo cambiaron las traducciones no hay nada que contar en Novedades
+  const onlyNames = prev && !gamemasterChanged && !added.length && !removed.length && !toWrite.size && !newPokemon.length && !moveChanges.length;
+  if (!onlyNames) changelog.unshift(entry);
 
   for (const [file, json] of toWrite) await writeFile(file, json);
   const meta = { source: 'PvPoke (MIT) — github.com/pvpoke/pvpoke', gamemasterTimestamp: gm.timestamp, syncedAt: now };
-  await writeFile(join(OUT, 'gamemaster.json'), JSON.stringify({ meta, pokemon, moves, cups, leagues: okLeagues, retired }));
+  await writeFile(join(OUT, 'gamemaster.json'), JSON.stringify({ meta, pokemon, moves, cups, leagues: okLeagues, retired, moveNames }));
   await writeFile(join(OUT, 'changelog.json'), JSON.stringify(changelog.slice(0, CHANGELOG_MAX)));
 
   const summary = [
@@ -181,6 +196,7 @@ async function main() {
     moveChanges.length && `${moveChanges.length} ataques ajustados`,
     newPokemon.length && `${newPokemon.length} Pokémon nuevos`,
     rankingChanges.length && `${rankingChanges.length} rankings actualizados`,
+    namesChanged && 'nombres de ataques en español',
   ]
     .filter(Boolean)
     .join('; ');

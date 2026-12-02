@@ -25,6 +25,7 @@ import {
 import type { TeamMember } from '../lib/types';
 import { Loading, MoveName, Sprite } from '../components/ui';
 import CopyCode from '../components/CopyCode';
+import Raffle from '../components/Raffle';
 import { teamIssues, TEAM_MAX, TEAM_MIN } from '../lib/playrules';
 
 export default function TournamentDetail() {
@@ -65,6 +66,7 @@ export default function TournamentDetail() {
       <Participants t={t} db={db} players={players ?? []} entries={entries ?? []} seeAll={seeAll} isAdmin={isAdmin} />
       <Matches t={t} players={players ?? []} matches={matches ?? []} uid={user?.uid} isAdmin={isAdmin} />
       {matches && matches.some((m) => m.winner) && <Standings players={players ?? []} matches={matches} />}
+      <Raffle t={t} players={players ?? []} isAdmin={isAdmin} />
     </div>
   );
 }

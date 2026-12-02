@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { formatCode, trainerValid } from '../lib/roles';
 import TrainerFields from '../components/TrainerFields';
+import MoveLangSelect from '../components/MoveLangSelect';
 
 /**
  * Perfil de entrenador. Con `first`, es la pantalla obligatoria que aparece la
@@ -34,6 +35,7 @@ export default function Profile({ first = false }: { first?: boolean }) {
       <h2>{first ? '¡Bienvenido! Completa tu perfil' : 'Mi perfil'}</h2>
       {first && <p className="small">Para usar la app necesitamos tu nickname y tu código de entrenador de Pokémon GO.</p>}
       <TrainerFields nickname={nickname} code={code} onNickname={setNickname} onCode={setCode} />
+      <MoveLangSelect />
       <p className="muted small">
         Tu nickname es tu nombre dentro de la app. Tu código lo ven los coaches y, en un torneo, tus rivales (para agregarse como amigos y combatir).
       </p>

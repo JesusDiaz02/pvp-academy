@@ -25,6 +25,8 @@ export type Move = {
   buffTarget?: 'self' | 'opponent' | 'both';
   buffApplyChance?: string;
   archetype?: string;
+  /** Nombres oficiales en español (se agregan al cargar los datos). */
+  i18n?: { es?: string; la?: string };
 };
 
 export type League = {
@@ -60,6 +62,8 @@ export type GameMaster = {
   leagues: League[];
   /** Copas que PvPoke ya no publica; se conservan para no romper equipos guardados. */
   retired?: RetiredLeague[];
+  /** moveId → nombre en español de España (es) y de Latinoamérica (la). */
+  moveNames?: { es: Record<string, string>; la: Record<string, string> };
 };
 
 /** Una entrada de public/data/changelog.json (la genera scripts/sync-data.mjs). */

@@ -13,7 +13,21 @@ import type { Team, TeamMember } from './types';
 export type TournamentStatus = 'inscripcion' | 'en_curso' | 'terminado';
 export const STATUS_ES: Record<TournamentStatus, string> = { inscripcion: 'Inscripción abierta', en_curso: 'En curso', terminado: 'Terminado' };
 
-export type Tournament = { id: string; name: string; leagueId: string; status: TournamentStatus; notes?: string; createdBy: string; createdAt: number };
+export type Tournament = { id: string; name: string; leagueId: string; status: TournamentStatus; notes?: string; createdBy: string; createdAt: number; raffle?: Raffle };
+
+/**
+ * Sorteo de premios del torneo (lo maneja el coach; todos lo ven en vivo).
+ * pool = quiénes entran; prizes = premios en orden; spin = último giro (para animarlo igual en todos lados).
+ */
+export type RaffleWinner = { uid: string; name: string; prize: string; at: number };
+export type Raffle = {
+  pool: string[];
+  prizes: string[];
+  unique: boolean;
+  winners: RaffleWinner[];
+  spin?: { id: string; pool: string[]; names: Record<string, string>; winner: string; prize: string; at: number };
+};
+export const emptyRaffle = (): Raffle => ({ pool: [], prizes: [], unique: true, winners: [] });
 export type Player = { uid: string; name: string; at: number };
 export type Entry = { uid: string; name: string; trainerCode?: string; teamId: string; teamName: string; leagueId: string; members: TeamMember[]; at: number };
 export type Match = { id: string; round: number; a: string; b: string; aName: string; bName: string; winner: string | null; score: string; reportedBy?: string; reportedAt?: number; createdAt: number };
@@ -64,6 +78,37 @@ export async function withdraw(tid: string, uid: string) {
 
 export const addMatch = (tid: string, m: Pick<Match, 'round' | 'a' | 'b' | 'aName' | 'bName'>) =>
   addDoc(sub(tid, 'matches'), { ...m, winner: null, score: '', createdAt: Date.now() });
+
+/** Guarda la configuración del sorteo (quiénes entran, premios, sin repetir). */
+export const saveRaffle = (tid: string, r: Raffle) => updateDoc(tRef(tid), { raffle: clean(r) });
+
+/** Número aleatorio uniforme en [0, n) con azar criptográfico. */
+function fairIndex(n: number) {
+  const max = Math.floor(0x100000000 / n) * n; // evita sesgo de módulo
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf);
+  while (buf[0] >= max);
+  return buf[0] % n;
+}
+
+/** Candidatos que pueden salir ahora (sin los ganadores previos si es "sin repetir"). */
+export const raffleCandidates = (r: Raffle) => (r.unique ? r.pool.filter((u) => !r.winners.some((w) => w.uid === u)) : r.pool);
+
+/** Gira la ruleta: elige ganador, le asigna el siguiente premio y lo guarda (todos lo ven girar). */
+export async function spinRaffle(tid: string, r: Raffle, names: Record<string, string>) {
+  const pool = raffleCandidates(r);
+  if (!pool.length) throw new Error('No quedan participantes en la ruleta.');
+  const winner = pool[fairIndex(pool.length)];
+  const prize = r.prizes[r.winners.length] ?? `Premio ${r.winners.length + 1}`;
+  const at = Date.now();
+  const next: Raffle = {
+    ...r,
+    winners: [...r.winners, { uid: winner, name: names[winner] ?? '?', prize, at }],
+    spin: { id: `${at}-${winner}`, pool, names: Object.fromEntries(pool.map((u) => [u, names[u] ?? '?'])), winner, prize, at },
+  };
+  await saveRaffle(tid, next);
+  return next;
+}
 
 export const deleteMatch = (tid: string, mid: string) => deleteDoc(doc(sub(tid, 'matches'), mid));
 

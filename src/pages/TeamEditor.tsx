@@ -7,6 +7,7 @@ import { teamDefense, teamOffense, TYPE_ES } from '../lib/typechart';
 import type { Team, TeamMember } from '../lib/types';
 import { LeagueSelect, Loading, PokeSearch, Sprite, TypeBadge } from '../components/ui';
 import { RULES_SOURCES, teamIssues, TEAM_MIN } from '../lib/playrules';
+import { useMoveLabel } from '../lib/prefs';
 
 const MAX_MEMBERS = 6; // máximo de Play! Pokémon (mínimo 3 para torneos)
 
@@ -16,6 +17,7 @@ export default function TeamEditor() {
   const { data: db, error } = useDb();
   const { user, isAdmin } = useAuth();
   const { teams } = useAllTeams();
+  const label = useMoveLabel();
   const [team, setTeam] = useState<Team | null>(null);
   /** Copia de lo último guardado, para saber si hay cambios pendientes. */
   const [savedJson, setSavedJson] = useState('');
@@ -143,7 +145,7 @@ export default function TeamEditor() {
         const elite = new Set(p.eliteMoves ?? []);
         const opt = (id: string) => (
           <option key={id} value={id}>
-            {db.moveById.get(id)?.name ?? id}
+            {label(db.moveById.get(id), id)}
             {elite.has(id) ? ' ★' : ''}
           </option>
         );

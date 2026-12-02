@@ -17,6 +17,11 @@ export function loadDb(): Promise<Db> {
       if (!r.ok) throw new Error(`No se pudo cargar gamemaster (${r.status})`);
       return r.json() as Promise<GameMaster>;
     })
+    .then((gm) => {
+      // Cada ataque lleva sus nombres en español para mostrarlos según el idioma elegido
+      for (const m of gm.moves) m.i18n = { es: gm.moveNames?.es[m.moveId], la: gm.moveNames?.la[m.moveId] };
+      return gm;
+    })
     .then((gm) => ({
       ...gm,
       byId: new Map(gm.pokemon.map((p) => [p.speciesId, p])),

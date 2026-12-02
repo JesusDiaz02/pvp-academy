@@ -241,3 +241,29 @@ span.cell { padding: 0 .3rem; border-radius: 4px; }
 .rules-bad { border-color: #6b1f24; background: linear-gradient(135deg, #2a1012, var(--card)); }
 .rules-ok { border-color: #1f5a2c; }
 .member .check { margin-top: .4rem; }
+
+/* Novedades: movimientos en rankings */
+.movers { background: var(--card2); border-radius: 10px; padding: .45rem .6rem; }
+.movers > summary { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: var(--text); font-weight: 600; font-size: .9rem; }
+.movers[open] > summary { margin-bottom: .3rem; }
+.moverstable td { padding: .3rem .25rem; font-size: .85rem; }
+.mv-mon { display: flex; align-items: center; gap: .35rem; }
+.mv-mon a { color: var(--text); }
+.mv-pos { white-space: nowrap; text-align: center; }
+.mv-delta { text-align: right; width: 3.6rem; }
+.pill.up { background: #1f5a2c; color: #9ff0b0; font-weight: 700; }
+.pill.down { background: #5a1f24; color: #ffb3b8; font-weight: 700; }
+
+/* Sorteo con ruleta */
+.wheelwrap { position: relative; width: min(320px, 100%); margin: 0 auto; }
+.wheel { width: 100%; display: block; }
+.wheel g { transform-origin: 0 0; }
+.wheel path.win { stroke: #fff; stroke-width: 3; }
+.wheeltext { fill: #0f1124; font-weight: 800; pointer-events: none; }
+.pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 1.8rem; text-shadow: 0 2px 4px #000; z-index: 1; line-height: 1; }
+.winner-banner { text-align: center; font-size: 1.15rem; background: linear-gradient(135deg, #3a2e05, var(--card2)); border: 1px solid var(--accent); border-radius: 12px; padding: .6rem; margin: 0; animation: pop .4s ease-out; }
+@keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.spin-btn { font-size: 1.1rem; align-self: center; padding: .6rem 2rem; }
+.winners { margin: .2rem 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: .2rem; }
+.hidden-winner { visibility: hidden; }
+.raffle-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .3rem; }

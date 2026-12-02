@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useMoveLabel } from '../lib/prefs';
 import { TYPE_ES } from '../lib/typechart';
 import { spriteUrl, type Db } from '../lib/data';
 import type { League, Move, Pokemon } from '../lib/types';
@@ -12,10 +13,12 @@ export function Sprite({ p, size = 40 }: { p: Pokemon; size?: number }) {
 }
 
 export function MoveName({ m, elite }: { m?: Move; elite?: boolean }) {
+  const label = useMoveLabel();
   if (!m) return <span className="muted">—</span>;
+  const shown = label(m);
   return (
-    <span className={`move t-${m.type}-text`}>
-      {m.name}
+    <span className={`move t-${m.type}-text`} title={shown !== m.name ? m.name : undefined}>
+      {shown}
       {elite && <span title="Movimiento élite / legado (requiere MT élite)"> ★</span>}
     </span>
   );

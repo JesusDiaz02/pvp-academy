@@ -13,6 +13,8 @@ expect('nickname con espacio → rechazado', await put(G, 'users/g-uid', prof({ 
 expect('nickname de 16 → rechazado', await put(G, 'users/g-uid', prof({ nickname: 'A'.repeat(16) })), 403);
 expect('código de 11 dígitos → rechazado', await put(G, 'users/g-uid', prof({ trainerCode: '12341234123' })), 403);
 expect('código con letras → rechazado', await put(G, 'users/g-uid', prof({ trainerCode: '12341234123a' })), 403);
+expect('idioma de ataques válido', await put(G, 'users/g-uid', prof({ moveLang: 'es' })), 200);
+expect('idioma de ataques inválido → rechazado', await put(G, 'users/g-uid', prof({ moveLang: 'fr' })), 403);
 expect('perfil ajeno → rechazado', await put(G, 'users/' + OWNER, { uid: OWNER, name: 'x' }), 403);
 await del('owner', 'users/g-uid');
 
@@ -74,6 +76,31 @@ await step('panel del coach: nickname, cuenta y código', async () => {
   const t = await row.innerText();
   if (!t.includes('9999 8888 7777') || !t.includes('GoogleUser')) throw new Error(t);
 }, pc);
+await step('idioma de ataques: sin sesión, por defecto latino y se puede cambiar', async () => {
+  const p = await openAs(browser, null, errs);
+  await p.goto(APP + '/pokemon/charizard');
+  await p.getByText('Brasas').first().waitFor({ timeout: 15000 }); // Ember en latino
+  await p.goto(APP + '/rankings');
+  await p.getByRole('combobox', { name: 'Idioma de los ataques' }).selectOption('es');
+  await p.goto(APP + '/pokemon/charizard');
+  await p.getByText('Ascuas').first().waitFor({ timeout: 10000 }); // Ember en España
+  await p.goto(APP + '/rankings');
+  await p.getByRole('combobox', { name: 'Idioma de los ataques' }).selectOption('en');
+  await p.goto(APP + '/pokemon/charizard');
+  await p.getByText('Ember').first().waitFor({ timeout: 10000 });
+  await p.context().close();
+});
+await step('idioma de ataques: se guarda en el perfil y sigue en otro dispositivo', async () => {
+  await pg.goto(APP + '/perfil');
+  await pg.getByRole('combobox', { name: 'Idioma de los ataques' }).selectOption('es');
+  await pg.waitForTimeout(1500);
+  const other = await openAs(browser, G, errs); // "otro dispositivo": contexto nuevo, sin localStorage
+  await other.goto(APP + '/pokemon/charizard');
+  await other.getByText('Ascuas').first().waitFor({ timeout: 15000 });
+  const title = await other.getByText('Ascuas').first().getAttribute('title');
+  if (title !== 'Ember') throw new Error('sin nombre en inglés al pasar el mouse: ' + title);
+  await other.context().close();
+}, pg);
 console.log('errores de consola:', errs.length ? [...new Set(errs)].slice(0, 8) : 'ninguno');
 await browser.close();
 console.log(`\nRESULTADO: ${results.pass} OK, ${results.fail} FAIL`);

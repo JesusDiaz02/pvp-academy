@@ -25,7 +25,8 @@ service cloud.firestore {
     match /users/{uid} {
       function validTrainer(d) {
         return (!('nickname' in d) || (d.nickname is string && d.nickname.matches('^[A-Za-z0-9]{1,15}$')))
-            && (!('trainerCode' in d) || (d.trainerCode is string && d.trainerCode.matches('^[0-9]{12}$')));
+            && (!('trainerCode' in d) || (d.trainerCode is string && d.trainerCode.matches('^[0-9]{12}$')))
+            && (!('moveLang' in d) || d.moveLang in ['la', 'es', 'en']);
       }
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow write: if signedIn() && request.auth.uid == uid && validTrainer(request.resource.data);

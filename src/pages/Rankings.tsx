@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { fmtDate, useDb, useRankings } from '../lib/data';
 import { LeagueSelect, Loading, MoveName, Sprite, TypeBadge } from '../components/ui';
+import MoveLangSelect from '../components/MoveLangSelect';
 
 const ROLE_LABELS = ['Lead', 'Closer', 'Switch', 'Charger', 'Attacker', 'Consistencia'];
 
@@ -40,6 +41,7 @@ export default function Rankings() {
       <div className="filters">
         <LeagueSelect db={db} value={leagueId} onChange={(id) => nav(`/rankings/${id}`)} />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar por nombre…" />
+        <MoveLangSelect compact />
         <select value={role} onChange={(e) => setRole(Number(e.target.value))}>
           <option value={-1}>Ordenar: general</option>
           {ROLE_LABELS.map((r, i) => (

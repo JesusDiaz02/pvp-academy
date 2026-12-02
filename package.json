@@ -11,7 +11,7 @@
     "sync-data": "node scripts/sync-data.mjs",
     "deploy": "npm run build && firebase deploy",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-pvp",
-    "test:e2e": "node tests/e2e/profile.mjs && node tests/e2e/tournament.mjs"
+    "test:e2e": "node tests/e2e/profile.mjs && node tests/e2e/tournament.mjs && node tests/e2e/raffle.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",
