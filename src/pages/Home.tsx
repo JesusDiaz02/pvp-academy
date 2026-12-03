@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fmtDate, useChangelog, useDb } from '../lib/data';
+import { fmtDate, useChangelog } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { lastSeen, markSeen, summarize } from '../lib/news';
 
 export default function Home() {
-  const { data: db } = useDb();
   const { user } = useAuth();
   const { data: log } = useChangelog();
   const [seen, setSeen] = useState(lastSeen);
@@ -76,13 +75,6 @@ export default function Home() {
           <span className="muted small">Copas nuevas, temporadas y cambios del meta</span>
         </Link>
       </div>
-
-      {db && (
-        <p className="muted small center">
-          Datos: {db.meta.source} · actualizados el {fmtDate(db.meta.syncedAt)} · Game Master {db.meta.gamemasterTimestamp} · {db.pokemon.length} Pokémon ·{' '}
-          {db.leagues.length} ligas/copas
-        </p>
-      )}
     </div>
   );
 }

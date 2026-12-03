@@ -8,6 +8,7 @@ import type { Team, TeamMember } from '../lib/types';
 import { LeagueSelect, Loading, PokeSearch, Sprite, TypeBadge } from '../components/ui';
 import { RULES_SOURCES, teamIssues, TEAM_MIN } from '../lib/playrules';
 import { useMoveLabel } from '../lib/prefs';
+import TeamSuggestions from '../components/TeamSuggestions';
 
 const MAX_MEMBERS = 6; // máximo de Play! Pokémon (mínimo 3 para torneos)
 
@@ -196,6 +197,8 @@ export default function TeamEditor() {
           <p className="muted small">Solo aparecen Pokémon elegibles en esta liga/copa.</p>
         </section>
       )}
+
+      {canEdit && team.members.length < MAX_MEMBERS && <TeamSuggestions db={db} rankings={rankings} members={team.members} onAdd={addMember} />}
 
       {members.length > 0 && <RulesCheck issues={teamIssues(db, team.members)} size={team.members.length} />}
 

@@ -267,3 +267,10 @@ span.cell { padding: 0 .3rem; border-radius: 4px; }
 .winners { margin: .2rem 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: .2rem; }
 .hidden-winner { visibility: hidden; }
 .raffle-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .3rem; }
+
+/* Sugerencias de equipo */
+.sugg { background: var(--card2); border-radius: 12px; padding: .6rem .7rem; display: flex; flex-direction: column; gap: .35rem; }
+.reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .15rem; }
+.reason { font-size: .8rem; color: var(--muted); }
+.reason.good { color: #9ff0b0; }
+.reason.warn { color: #ffcf8a; }
