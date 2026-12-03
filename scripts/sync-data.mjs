@@ -7,6 +7,7 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildMoveNames } from './move-names.mjs';
+import { buildSpriteIds } from './sprites.mjs';
 
 const BASE = 'https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data';
 const OUT = join(import.meta.dirname, '..', 'public', 'data');
@@ -159,7 +160,18 @@ async function main() {
   }
   const namesChanged = JSON.stringify(moveNames) !== JSON.stringify(prev?.moveNames ?? null);
 
-  const changed = !prev || gamemasterChanged || namesChanged || added.length || removed.length || toWrite.size || newPokemon.length || moveChanges.length;
+  // Sprite propio de cada forma (Ninetales de Alola, Corsola de Galar…). Igual: si falla, se conservan.
+  let spriteIds = prev?.spriteIds ?? null;
+  try {
+    const r = await buildSpriteIds(pokemon);
+    spriteIds = r.ids;
+    console.log(`Sprites de formas: ${Object.keys(r.ids).length}${r.unresolved.length ? ` (con el sprite base: ${r.unresolved.length})` : ''}`);
+  } catch (e) {
+    console.warn(`  ✗ Sprites de formas: ${e.message} (se conservan los anteriores)`);
+  }
+  const spritesChanged = JSON.stringify(spriteIds) !== JSON.stringify(prev?.spriteIds ?? null);
+
+  const changed = !prev || gamemasterChanged || namesChanged || spritesChanged || added.length || removed.length || toWrite.size || newPokemon.length || moveChanges.length;
   if (!changed) {
     console.log('Sin cambios respecto a la copia actual. No se modificó nada.');
     await setOutput(false, '');
@@ -181,12 +193,12 @@ async function main() {
   };
   const changelog = (await readJson(join(OUT, 'changelog.json'))) ?? [];
   // Si solo cambiaron las traducciones no hay nada que contar en Novedades
-  const onlyNames = prev && !gamemasterChanged && !added.length && !removed.length && !toWrite.size && !newPokemon.length && !moveChanges.length;
-  if (!onlyNames) changelog.unshift(entry);
+  const onlyExtras = prev && !gamemasterChanged && !added.length && !removed.length && !toWrite.size && !newPokemon.length && !moveChanges.length;
+  if (!onlyExtras) changelog.unshift(entry);
 
   for (const [file, json] of toWrite) await writeFile(file, json);
   const meta = { source: 'PvPoke (MIT) — github.com/pvpoke/pvpoke', gamemasterTimestamp: gm.timestamp, syncedAt: now };
-  await writeFile(join(OUT, 'gamemaster.json'), JSON.stringify({ meta, pokemon, moves, cups, leagues: okLeagues, retired, moveNames }));
+  await writeFile(join(OUT, 'gamemaster.json'), JSON.stringify({ meta, pokemon, moves, cups, leagues: okLeagues, retired, moveNames, spriteIds }));
   await writeFile(join(OUT, 'changelog.json'), JSON.stringify(changelog.slice(0, CHANGELOG_MAX)));
 
   const summary = [
@@ -197,6 +209,7 @@ async function main() {
     newPokemon.length && `${newPokemon.length} Pokémon nuevos`,
     rankingChanges.length && `${rankingChanges.length} rankings actualizados`,
     namesChanged && 'nombres de ataques en español',
+    spritesChanged && 'sprites de formas',
   ]
     .filter(Boolean)
     .join('; ');

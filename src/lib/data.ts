@@ -20,6 +20,8 @@ export function loadDb(): Promise<Db> {
     .then((gm) => {
       // Cada ataque lleva sus nombres en español para mostrarlos según el idioma elegido
       for (const m of gm.moves) m.i18n = { es: gm.moveNames?.es[m.moveId], la: gm.moveNames?.la[m.moveId] };
+      // Cada Pokémon lleva el id de su sprite (las formas tienen el suyo)
+      for (const p of gm.pokemon) p.spriteId = gm.spriteIds?.[p.speciesId] ?? p.dex;
       return gm;
     })
     .then((gm) => ({
@@ -85,9 +87,8 @@ export const useRankings = (leagueId: string) => useAsync(() => loadRankings(lea
 export const leagueShort = (cp: number) =>
   cp === 500 ? 'Little' : cp === 1500 ? 'Super' : cp === 2500 ? 'Ultra' : 'Master';
 
-/** Sprites de PokeAPI por número de Pokédex (las formas usan el sprite base). */
-export const spriteUrl = (dex: number) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dex}.png`;
+/** Sprites de PokeAPI: por número de Pokédex, o por id propio si es una forma regional. */
+export const spriteUrl = (id: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
 
 /** Datos PvP de un movimiento: daño por turno, energía por turno, daño por energía. */
 export function moveStats(m: Move) {

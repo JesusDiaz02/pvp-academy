@@ -4,6 +4,8 @@ export type Pokemon = {
   speciesId: string;
   speciesName: string;
   dex: number;
+  /** Id del sprite en PokeAPI: el del número de Pokédex, o uno propio si es una forma (Alola, Galar…). */
+  spriteId?: number;
   baseStats: Stats;
   types: string[];
   fastMoves: string[];
@@ -64,6 +66,8 @@ export type GameMaster = {
   retired?: RetiredLeague[];
   /** moveId → nombre en español de España (es) y de Latinoamérica (la). */
   moveNames?: { es: Record<string, string>; la: Record<string, string> };
+  /** speciesId → id de sprite de PokeAPI, solo para las formas con sprite propio. */
+  spriteIds?: Record<string, number>;
 };
 
 /** Una entrada de public/data/changelog.json (la genera scripts/sync-data.mjs). */

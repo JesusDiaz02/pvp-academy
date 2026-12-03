@@ -46,6 +46,8 @@ jobs:
 
       - name: Descargar y comparar datos de PvPoke
         id: sync
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # para listar los sprites de PokeAPI sin límite de peticiones
         run: npm run sync-data
 
       - name: Compilar

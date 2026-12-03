@@ -9,7 +9,25 @@ export function TypeBadge({ type }: { type: string }) {
 }
 
 export function Sprite({ p, size = 40 }: { p: Pokemon; size?: number }) {
-  return <img className="sprite" src={spriteUrl(p.dex)} alt="" width={size} height={size} loading="lazy" />;
+  const id = p.spriteId ?? p.dex;
+  return (
+    <img
+      className="sprite"
+      src={spriteUrl(id)}
+      alt=""
+      width={size}
+      height={size}
+      loading="lazy"
+      // Si el sprite de la forma no carga, el del número de Pokédex es mejor que nada
+      onError={(e) => {
+        const img = e.currentTarget;
+        if (id !== p.dex && !img.dataset.fallback) {
+          img.dataset.fallback = '1';
+          img.src = spriteUrl(p.dex);
+        }
+      }}
+    />
+  );
 }
 
 export function MoveName({ m, elite }: { m?: Move; elite?: boolean }) {
