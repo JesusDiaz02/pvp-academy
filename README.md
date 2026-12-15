@@ -53,6 +53,15 @@ Necesita en GitHub:
 - el secreto `FIREBASE_SERVICE_ACCOUNT`: llave de la cuenta de servicio `github-deploy`, que solo puede publicar el hosting;
 - las variables `VITE_FIREBASE_*`: la misma configuración web del `.env`.
 
+## Exámenes y puntos
+
+El coach crea exámenes (`/examenes`) con preguntas de opción múltiple, verdadero/falso, respuesta corta y desarrollo, cada una con sus puntos. Los alumnos los responden en la app (una sola entrega).
+
+- **Calificación:** opción múltiple y verdadero/falso se califican solas; la respuesta corta también si el coach define respuestas aceptadas (sin importar mayúsculas ni tildes); el desarrollo lo califica el coach con puntos parciales y comentario.
+- **Periodos:** cada examen pertenece a un periodo que el coach abre y cierra; cada periodo tiene su tabla de puntos (suma de los exámenes cerrados) y los cerrados quedan como historial.
+- **Privacidad:** los alumnos no ven las respuestas correctas mientras el examen está abierto; al cerrarlo ven su nota (y las respuestas correctas si el examen lo permite). La tabla de puntos solo la ve el coach, salvo que la publique para un periodo.
+- **Firestore:** las respuestas correctas viven en `exams/{id}/private/key`, separadas del examen, porque las reglas son por documento y así el alumno puede leer el examen sin ver las respuestas. Lo que responde cada alumno está en `attempts`, y su calificación en `grades` (que solo ve cuando el examen está cerrado).
+
 ## Firebase
 
 - `firestore.rules`: cualquier usuario con sesión puede ver los equipos del grupo; el dueño crea, edita y borra los suyos.

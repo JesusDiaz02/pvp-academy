@@ -97,6 +97,50 @@ service cloud.firestore {
       }
     }
 
+    // Periodos (temporadas) de exámenes y su tabla de puntos. Ver src/lib/exams.ts.
+    match /periods/{pid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+
+      // Puntos por alumno (solo exámenes cerrados): el coach ve todos; cada alumno el suyo;
+      // todos, si el coach publicó la tabla del periodo.
+      match /standings/{uid} {
+        allow read: if signedIn() && (isAdmin() || request.auth.uid == uid
+                    || get(/databases/$(database)/documents/periods/$(pid)).data.publicTable == true);
+        allow write: if isAdmin();
+      }
+    }
+
+    // Exámenes: los crea y califica un coach. El documento del examen no lleva las respuestas
+    // correctas (están en private/key), así que los alumnos pueden leerlo sin ver las respuestas.
+    match /exams/{eid} {
+      function exam() { return get(/databases/$(database)/documents/exams/$(eid)).data; }
+
+      allow read: if signedIn() && (isAdmin() || resource.data.status in ['abierto', 'cerrado']);
+      allow write: if isAdmin();
+
+      // Respuestas correctas: coaches siempre; alumnos solo cuando el examen está cerrado y el coach lo permitió.
+      match /private/{doc} {
+        allow read: if isAdmin() || (signedIn() && exam().status == 'cerrado' && exam().reveal == true);
+        allow write: if isAdmin();
+      }
+
+      // Lo que respondió el alumno: una sola entrega, mientras el examen está abierto. Nadie la edita.
+      match /attempts/{uid} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow create: if signedIn() && request.auth.uid == uid && exam().status == 'abierto'
+                      && request.resource.data.uid == uid
+                      && request.resource.data.keys().hasOnly(['uid', 'name', 'answers', 'submittedAt']);
+        allow delete: if isAdmin();
+      }
+
+      // Calificación: la escribe un coach; el alumno ve la suya cuando el examen se cierra.
+      match /grades/{uid} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid && exam().status == 'cerrado');
+        allow write: if isAdmin();
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

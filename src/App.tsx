@@ -15,6 +15,10 @@ import Profile from './pages/Profile';
 import TypeChart from './pages/TypeChart';
 import Tournaments from './pages/Tournaments';
 import TournamentDetail from './pages/TournamentDetail';
+import Exams from './pages/Exams';
+import ExamEditor from './pages/ExamEditor';
+import ExamView from './pages/ExamView';
+import ExamGrade from './pages/ExamGrade';
 
 const NAV = [
   { to: '/', label: 'Inicio', icon: '🏠' },
@@ -23,6 +27,7 @@ const NAV = [
   { to: '/ivs', label: 'IVs', icon: '🧮' },
   { to: '/equipos', label: 'Equipos', icon: '🛡️' },
   { to: '/torneos', label: 'Torneos', icon: '🏟️' },
+  { to: '/examenes', label: 'Exámenes', icon: '📝' },
 ];
 
 export default function App() {
@@ -78,6 +83,11 @@ export default function App() {
           <Route path="/tipos" element={<TypeChart />} />
           <Route path="/torneos" element={<RequireUser><Tournaments /></RequireUser>} />
           <Route path="/torneos/:tid" element={<RequireUser><TournamentDetail /></RequireUser>} />
+          <Route path="/examenes" element={<RequireUser><Exams /></RequireUser>} />
+          <Route path="/examenes/nuevo" element={<RequireUser><ExamEditor /></RequireUser>} />
+          <Route path="/examenes/:eid" element={<RequireUser><ExamView /></RequireUser>} />
+          <Route path="/examenes/:eid/editar" element={<RequireUser><ExamEditor /></RequireUser>} />
+          <Route path="/examenes/:eid/calificar/:uid" element={<RequireUser><ExamGrade /></RequireUser>} />
           <Route path="/login" element={<Login />} />
           <Route path="/perfil" element={<RequireUser><Profile /></RequireUser>} />
           <Route path="*" element={<p>Página no encontrada.</p>} />

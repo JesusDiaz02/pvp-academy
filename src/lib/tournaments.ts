@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch, type DocumentReference, type Query } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
 import { db } from './firebase';
+import { useSnap } from './live';
 import type { Team, TeamMember } from './types';
 
 /**
@@ -117,24 +117,6 @@ export const reportResult = (tid: string, mid: string, by: string, winner: strin
   updateDoc(doc(sub(tid, 'matches'), mid), { winner, score: winner ? score : '', reportedBy: by, reportedAt: Date.now() });
 
 // ---------- Lecturas en vivo ----------
-
-function useSnap<T>(make: () => Query | DocumentReference | null, deps: unknown[], map: (id: string, d: Record<string, unknown>) => T) {
-  const [data, setData] = useState<T[] | null>(null);
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    const target = db ? make() : null;
-    if (!target) return;
-    setData(null);
-    setError(undefined);
-    const onErr = (e: Error) => setError(e.message);
-    if (target.type === 'document') {
-      return onSnapshot(target as DocumentReference, (d) => setData(d.exists() ? [map(d.id, d.data())] : []), onErr);
-    }
-    return onSnapshot(target as Query, (s) => setData(s.docs.map((d) => map(d.id, d.data()))), onErr);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return { data, error };
-}
 
 export function useTournaments() {
   const r = useSnap(() => collection(db!, 'tournaments'), [], (id, d) => ({ ...(d as Omit<Tournament, 'id'>), id }));
