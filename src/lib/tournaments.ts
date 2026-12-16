@@ -1,6 +1,7 @@
 import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
 import { db } from './firebase';
 import { useSnap } from './live';
+import { recommendedCut, recommendedRounds, type Pairing } from './swiss';
 import type { Team, TeamMember } from './types';
 
 /**
@@ -13,7 +14,22 @@ import type { Team, TeamMember } from './types';
 export type TournamentStatus = 'inscripcion' | 'en_curso' | 'terminado';
 export const STATUS_ES: Record<TournamentStatus, string> = { inscripcion: 'Inscripción abierta', en_curso: 'En curso', terminado: 'Terminado' };
 
-export type Tournament = { id: string; name: string; leagueId: string; status: TournamentStatus; notes?: string; createdBy: string; createdAt: number; raffle?: Raffle };
+/** manual: el coach arma los combates. suizo: la app empareja las rondas y arma la fase final (ver src/lib/swiss.ts). */
+export type TournamentFormat = 'manual' | 'suizo';
+export type SwissConfig = { /** Rondas suizas. */ rounds: number; /** Jugadores que pasan a la fase final (0, 2, 4, 8 o 16). */ cut: number };
+export type Tournament = {
+  id: string;
+  name: string;
+  leagueId: string;
+  status: TournamentStatus;
+  notes?: string;
+  createdBy: string;
+  createdAt: number;
+  raffle?: Raffle;
+  /** Torneos anteriores no lo tienen: son manuales. */
+  format?: TournamentFormat;
+  swiss?: SwissConfig;
+};
 
 /**
  * Sorteo de premios del torneo (lo maneja el coach; todos lo ven en vivo).
@@ -30,7 +46,27 @@ export type Raffle = {
 export const emptyRaffle = (): Raffle => ({ pool: [], prizes: [], unique: true, winners: [] });
 export type Player = { uid: string; name: string; at: number };
 export type Entry = { uid: string; name: string; trainerCode?: string; teamId: string; teamName: string; leagueId: string; members: TeamMember[]; at: number };
-export type Match = { id: string; round: number; a: string; b: string; aName: string; bName: string; winner: string | null; score: string; reportedBy?: string; reportedAt?: number; createdAt: number };
+export type Match = {
+  id: string;
+  round: number;
+  a: string;
+  b: string;
+  aName: string;
+  bName: string;
+  winner: string | null;
+  score: string;
+  reportedBy?: string;
+  reportedAt?: number;
+  createdAt: number;
+  /** Solo en torneos suizos: ronda suiza o fase final. */
+  stage?: 'suizo' | 'final';
+  /** Pase automático (a gana sin rival; b queda vacío). */
+  bye?: boolean;
+  /** Casilla de la llave en la fase final (los ganadores de 0 y 1 se enfrentan, luego 2 y 3…). */
+  slot?: number;
+  /** "Semifinal", "Final"… */
+  label?: string;
+};
 
 const tRef = (tid: string) => doc(db!, 'tournaments', tid);
 const sub = (tid: string, name: string) => collection(db!, 'tournaments', tid, name);
@@ -38,13 +74,46 @@ const clean = <T,>(o: T): T => JSON.parse(JSON.stringify(o)); // Firestore no ac
 
 // ---------- Escrituras ----------
 
-export async function createTournament(t: Omit<Tournament, 'id' | 'status' | 'createdAt'>) {
+export async function createTournament(t: Omit<Tournament, 'id' | 'status' | 'createdAt' | 'swiss' | 'raffle'>) {
   const ref = doc(collection(db!, 'tournaments'));
   await setDoc(ref, clean({ ...t, status: 'inscripcion', createdAt: Date.now() }));
   return ref.id;
 }
 
 export const setStatus = (tid: string, status: TournamentStatus) => updateDoc(tRef(tid), { status });
+
+/** Inicia un torneo suizo con las rondas y la fase final recomendadas para ese número de jugadores. */
+export const startSwiss = (tid: string, players: number) =>
+  updateDoc(tRef(tid), { status: 'en_curso', swiss: { rounds: recommendedRounds(players), cut: recommendedCut(players) } satisfies SwissConfig });
+
+/** Cambia rondas y fase final (solo antes de generar la primera ronda). */
+export const saveSwissConfig = (tid: string, cfg: SwissConfig) => updateDoc(tRef(tid), { swiss: cfg });
+
+type NewMatch = Pick<Match, 'a' | 'b' | 'aName' | 'bName'> & Partial<Pick<Match, 'bye' | 'slot' | 'winner'>>;
+
+/** Crea los combates de una ronda de una sola vez (suiza o de la fase final). */
+export async function addRound(tid: string, round: number, stage: 'suizo' | 'final', matches: NewMatch[], label?: string) {
+  const b = writeBatch(db!);
+  const now = Date.now();
+  matches.forEach((m, i) => {
+    b.set(doc(sub(tid, 'matches')), clean({ round, stage, a: m.a, b: m.b, aName: m.aName, bName: m.bName, winner: m.winner ?? null, score: '', bye: m.bye, slot: m.slot, label, createdAt: now + i }));
+  });
+  await b.commit();
+}
+
+/** Borra todos los combates de una ronda (para rehacer el emparejamiento). */
+export async function deleteRound(tid: string, matchIds: string[]) {
+  const b = writeBatch(db!);
+  matchIds.forEach((id) => b.delete(doc(sub(tid, 'matches'), id)));
+  await b.commit();
+}
+
+/** Resultado de `pairRound` convertido a combates con nombres. */
+export function pairingToMatches(p: Pairing, name: (uid: string) => string): NewMatch[] {
+  const out: NewMatch[] = p.pairs.map(([a, b]) => ({ a, b, aName: name(a), bName: name(b) }));
+  if (p.bye) out.push({ a: p.bye, b: '', aName: name(p.bye), bName: 'Pase', bye: true, winner: p.bye });
+  return out;
+}
 
 /** Borra el torneo con todo lo de adentro (Firestore no borra subcolecciones solo). */
 export async function deleteTournament(tid: string) {

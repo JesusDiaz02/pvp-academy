@@ -299,3 +299,16 @@ span.cell { padding: 0 .3rem; border-radius: 4px; }
 .pos-n { width: 1.6rem; color: var(--muted); font-weight: 700; }
 .stand-name { flex: 1; font-weight: 600; }
 .stand-total { color: var(--accent); font-size: 1.1rem; }
+
+/* Torneo suizo */
+.nextstep { border-color: var(--accent); }
+.mybattle { border-color: #3d7dca; background: linear-gradient(135deg, #1b2c55, var(--card)); }
+.swiss-table th, .swiss-table td { padding: .35rem .25rem; text-align: center; font-size: .85rem; }
+.swiss-table th:nth-child(2), .swiss-table td.swiss-name { text-align: left; }
+.swiss-table tr.incut td:first-child { color: var(--accent); font-weight: 800; }
+.swiss-table tr.cutline td { border-bottom: 2px solid var(--accent); }
+.roundbox > summary { display: flex; justify-content: space-between; align-items: center; gap: .5rem; cursor: pointer; list-style: none; }
+.roundbox > summary::-webkit-details-marker { display: none; }
+.roundbox > summary h3 { margin: 0; }
+.roundbox > summary::after { content: '▾'; color: var(--muted); margin-left: .3rem; }
+.roundbox:not([open]) > summary::after { content: '▸'; }

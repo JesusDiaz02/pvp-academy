@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { leagueInfo, useDb } from '../lib/data';
 import { firebaseEnabled } from '../lib/firebase';
-import { createTournament, STATUS_ES, useTournaments } from '../lib/tournaments';
+import { createTournament, STATUS_ES, useTournaments, type TournamentFormat } from '../lib/tournaments';
 import { LeagueSelect, Loading } from '../components/ui';
 
 export default function Tournaments() {
@@ -38,7 +38,7 @@ export default function Tournaments() {
               <span className={`pill status-${t.status}`}>{STATUS_ES[t.status]}</span>
             </div>
             <span className="muted small">
-              {leagueInfo(db, t.leagueId).title} · {new Date(t.createdAt).toLocaleDateString('es')}
+              {leagueInfo(db, t.leagueId).title}{t.format === 'suizo' ? ' · suizo' : ''} · {new Date(t.createdAt).toLocaleDateString('es')}
             </span>
           </Link>
         ))
@@ -53,6 +53,7 @@ function NewTournament({ uid, onDone }: { uid: string; onDone: () => void }) {
   const [name, setName] = useState('');
   const [leagueId, setLeagueId] = useState('all-1500');
   const [notes, setNotes] = useState('');
+  const [format, setFormat] = useState<TournamentFormat>('suizo');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   if (!db) return null;
@@ -60,7 +61,7 @@ function NewTournament({ uid, onDone }: { uid: string; onDone: () => void }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const id = await createTournament({ name: name.trim(), leagueId, notes: notes.trim() || undefined, createdBy: uid });
+      const id = await createTournament({ name: name.trim(), leagueId, notes: notes.trim() || undefined, createdBy: uid, format });
       nav(`/torneos/${id}`);
     } catch (e) {
       setErr((e as Error).message);
@@ -72,6 +73,19 @@ function NewTournament({ uid, onDone }: { uid: string; onDone: () => void }) {
       <h3>Nuevo torneo</h3>
       <input required placeholder="Nombre (ej. Torneo de diciembre)" value={name} onChange={(e) => setName(e.target.value)} />
       <LeagueSelect db={db} value={leagueId} onChange={setLeagueId} />
+      <label className="field">
+        <span className="small">Formato</span>
+        <select value={format} onChange={(e) => setFormat(e.target.value as TournamentFormat)} aria-label="Formato del torneo">
+          <option value="suizo">Suizo + fase final (la app arma las rondas)</option>
+          <option value="manual">Manual (tú armas los combates)</option>
+        </select>
+      </label>
+      {format === 'suizo' && (
+        <p className="muted small">
+          Como en Pokémon GO de Play! Pokémon: rondas suizas según el número de jugadores (por ejemplo, 4 rondas con 9 a 16) y después eliminación directa: Top 4 con 9 a 16 jugadores, la final
+          con 8, y sin fase final con 4 a 7. Se empareja por puntos, sin repetir rival, y con número impar hay un pase.
+        </p>
+      )}
       <textarea rows={2} placeholder="Notas: fechas, reglas, dónde se juegan las rondas…" value={notes} onChange={(e) => setNotes(e.target.value)} />
       <p className="muted small">
         Como en Play! Pokémon: cada alumno inscribe un equipo de 3 a 6 Pokémon de esta liga que cumpla el reglamento (sin prohibidos, sin repetir número de Pokédex,

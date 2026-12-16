@@ -5,12 +5,11 @@ import { leagueInfo, useDb, type Db } from '../lib/data';
 import { useAllTeams } from '../lib/teams';
 import {
   addMatch,
-  deleteMatch,
   deleteTournament,
   register,
-  reportResult,
   setStatus,
   standings,
+  startSwiss,
   STATUS_ES,
   useEntries,
   useMatches,
@@ -26,6 +25,8 @@ import type { TeamMember } from '../lib/types';
 import { Loading, MoveName, Sprite } from '../components/ui';
 import CopyCode from '../components/CopyCode';
 import Raffle from '../components/Raffle';
+import MatchRow from '../components/MatchRow';
+import SwissTournament from '../components/SwissTournament';
 import { teamIssues, TEAM_MAX, TEAM_MIN } from '../lib/playrules';
 
 export default function TournamentDetail() {
@@ -57,21 +58,29 @@ export default function TournamentDetail() {
           {leagueInfo(db, t.leagueId).title} · equipos de {TEAM_MIN} a {TEAM_MAX} · al mejor de 3 · {players?.length ?? 0} inscritos
         </span>
         {t.notes && <p className="small coach-text">{t.notes}</p>}
-        {isAdmin && <CoachControls t={t} />}
+        {t.format === 'suizo' && <span className="pill" style={{ alignSelf: 'flex-start' }}>Formato suizo</span>}
+        {isAdmin && <CoachControls t={t} players={players?.length ?? 0} hasMatches={(matches?.length ?? 0) > 0} />}
       </section>
 
       {user && t.status === 'inscripcion' && <MyRegistration t={t} uid={user.uid} name={user.name} code={user.trainerCode} entry={myEntry} db={db} />}
       {user && t.status !== 'inscripcion' && myEntry && !seeAll && <TeamCard db={db} title="Tu equipo inscrito" entry={myEntry} />}
 
+      {t.format === 'suizo' && t.status !== 'inscripcion' && <SwissTournament t={t} players={players ?? []} matches={matches ?? []} entries={entries ?? []} uid={user?.uid} isAdmin={isAdmin} />}
       <Participants t={t} db={db} players={players ?? []} entries={entries ?? []} seeAll={seeAll} isAdmin={isAdmin} />
-      <Matches t={t} players={players ?? []} matches={matches ?? []} uid={user?.uid} isAdmin={isAdmin} />
-      {matches && matches.some((m) => m.winner) && <Standings players={players ?? []} matches={matches} />}
+      {t.format === 'suizo' ? (
+        t.status === 'inscripcion' && <SwissTournament t={t} players={players ?? []} matches={matches ?? []} entries={entries ?? []} uid={user?.uid} isAdmin={isAdmin} />
+      ) : (
+        <>
+          <Matches t={t} players={players ?? []} matches={matches ?? []} uid={user?.uid} isAdmin={isAdmin} />
+          {matches && matches.some((m) => m.winner) && <Standings players={players ?? []} matches={matches} />}
+        </>
+      )}
       <Raffle t={t} players={players ?? []} isAdmin={isAdmin} />
     </div>
   );
 }
 
-function CoachControls({ t }: { t: Tournament }) {
+function CoachControls({ t, players, hasMatches }: { t: Tournament; players: number; hasMatches: boolean }) {
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
   const run = (msg: string | null, fn: () => Promise<unknown>) => async () => {
@@ -88,7 +97,12 @@ function CoachControls({ t }: { t: Tournament }) {
   return (
     <div className="row-between coachbar">
       {t.status === 'inscripcion' && (
-        <button className="btn small" disabled={busy} onClick={run('¿Iniciar el torneo? Se cierra la inscripción y los participantes verán los equipos de todos.', () => setStatus(t.id, 'en_curso'))}>
+        <button
+          className="btn small"
+          disabled={busy || (t.format === 'suizo' && players < 2)}
+          title={t.format === 'suizo' && players < 2 ? 'Se necesitan al menos 2 inscritos' : undefined}
+          onClick={run('¿Iniciar el torneo? Se cierra la inscripción y los participantes verán los equipos de todos.', () => (t.format === 'suizo' ? startSwiss(t.id, players) : setStatus(t.id, 'en_curso')))}
+        >
           ▶ Iniciar torneo
         </button>
       )}
@@ -97,9 +111,11 @@ function CoachControls({ t }: { t: Tournament }) {
           <button className="btn small" disabled={busy} onClick={run('¿Terminar el torneo? Los jugadores ya no podrán reportar resultados.', () => setStatus(t.id, 'terminado'))}>
             🏁 Terminar
           </button>
-          <button className="btn ghost small" disabled={busy} onClick={run('¿Volver a abrir la inscripción? Los equipos de los demás se vuelven a ocultar.', () => setStatus(t.id, 'inscripcion'))}>
-            Reabrir inscripción
-          </button>
+          {!hasMatches && (
+            <button className="btn ghost small" disabled={busy} onClick={run('¿Volver a abrir la inscripción? Los equipos de los demás se vuelven a ocultar.', () => setStatus(t.id, 'inscripcion'))}>
+              Reabrir inscripción
+            </button>
+          )}
         </>
       )}
       {t.status === 'terminado' && (
@@ -337,82 +353,6 @@ function Matches({ t, players, matches, uid, isAdmin }: { t: Tournament; players
       ))}
       {isAdmin && t.status !== 'terminado' && <AddMatch t={t} players={players} nextRound={rounds.at(-1) ?? 1} />}
     </section>
-  );
-}
-
-function MatchRow({ t, m, uid, isAdmin }: { t: Tournament; m: Match; uid?: string; isAdmin: boolean }) {
-  const [score, setScore] = useState(m.score || '2-0');
-  const [busy, setBusy] = useState(false);
-  const canReport = isAdmin || (t.status === 'en_curso' && !!uid && (uid === m.a || uid === m.b));
-  const send = async (winner: string | null) => {
-    if (!uid) return;
-    setBusy(true);
-    try {
-      await reportResult(t.id, m.id, uid, winner, score);
-    } catch (e) {
-      alert((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const side = (id: string, name: string) => (
-    <span className={`side ${m.winner === id ? 'won' : m.winner ? 'lost' : ''}`}>
-      {m.winner === id && '🏆 '}
-      {name}
-    </span>
-  );
-  return (
-    <div className="match">
-      <div className="match-main">
-        {side(m.a, m.aName)}
-        {/* El marcador se guarda desde el ganador ("2-1"); se muestra en el orden A-B */}
-        <span className="vs">{m.winner && m.score ? (m.winner === m.a ? m.score : m.score.split('-').reverse().join('-')) : 'vs'}</span>
-        {side(m.b, m.bName)}
-      </div>
-      {canReport && (
-        <div className="match-actions">
-          {!m.winner ? (
-            <>
-              <select value={score} onChange={(e) => setScore(e.target.value)} aria-label="Marcador">
-                <optgroup label="Al mejor de 3">
-                  <option value="2-0">2-0</option>
-                  <option value="2-1">2-1</option>
-                </optgroup>
-                <optgroup label="Al mejor de 5 (finales)">
-                  <option value="3-0">3-0</option>
-                  <option value="3-1">3-1</option>
-                  <option value="3-2">3-2</option>
-                </optgroup>
-                <option value="">sin marcador</option>
-              </select>
-              <button className="btn small" disabled={busy} onClick={() => send(m.a)}>
-                Ganó {m.aName.split(' ')[0]}
-              </button>
-              <button className="btn small" disabled={busy} onClick={() => send(m.b)}>
-                Ganó {m.bName.split(' ')[0]}
-              </button>
-            </>
-          ) : isAdmin ? (
-            <button className="btn ghost small" disabled={busy} onClick={() => send(null)}>
-              Corregir resultado
-            </button>
-          ) : (
-            <span className="muted small">Resultado registrado. Si hay un error, avísale al coach.</span>
-          )}
-          {isAdmin && (
-            <button
-              className="btn ghost small"
-              aria-label="Borrar combate"
-              onClick={async () => {
-                if (confirm(`¿Borrar el combate ${m.aName} vs ${m.bName}?`)) await deleteMatch(t.id, m.id);
-              }}
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 

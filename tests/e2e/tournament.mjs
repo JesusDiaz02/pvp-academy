@@ -123,6 +123,7 @@ await step('coach crea torneo', async () => {
   await pc.getByRole('link', { name: /Torneos/ }).click();
   await pc.getByRole('button', { name: '+ Nuevo torneo' }).click();
   await pc.getByPlaceholder(/Nombre/).fill('Copa Diciembre');
+  await pc.getByLabel('Formato del torneo').selectOption('manual'); // este recorrido prueba el modo manual
   await pc.getByRole('button', { name: 'Crear' }).click();
   await pc.waitForURL(/\/torneos\/[^/]+$/, { timeout: 8000 });
   await pc.getByText('Inscripción abierta').waitFor({ timeout: 8000 });

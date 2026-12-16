@@ -53,6 +53,18 @@ Necesita en GitHub:
 - el secreto `FIREBASE_SERVICE_ACCOUNT`: llave de la cuenta de servicio `github-deploy`, que solo puede publicar el hosting;
 - las variables `VITE_FIREBASE_*`: la misma configuración web del `.env`.
 
+## Torneos en formato suizo
+
+Al crear un torneo se elige el formato: **suizo + fase final** (por defecto) o **manual** (el coach arma los combates). La lógica está en `src/lib/swiss.ts` y sigue el Manual de reglas de los torneos de Play! Pokémon (rev. 1/9/2026, §5.3 y §5.5; variante 4 de Pokémon GO):
+
+- **Rondas según el número de jugadores:** 4-8 jugadores, 3 rondas; 9-16, 4; 17-32, 5; 33-64, 6. El coach puede cambiarlas antes de generar la ronda 1.
+- **Emparejamiento:** primera ronda al azar; después por puntos (victoria = 3), sin repetir rival. Con número impar hay un pase (victoria que no cuenta en los desempates), para el de menos puntos que aún no haya tenido uno.
+- **Desempates:** % de victorias de los rivales, luego de los rivales de los rivales (cada rival entre 25 % y 100 %, 75 % máx. si se retiró) y, si solo dos siguen empatados, el frente a frente.
+- **Fase final** (eliminación directa, el 1.º contra el último): 4-7 jugadores, ninguna; 8, la final; 9-16, Top 4; 17-226, Top 8.
+- El coach pulsa "Generar ronda N" cuando la anterior está completa; los jugadores reportan sus resultados y ven su rival y su código en "Tu combate".
+
+Las pruebas de la lógica (`npm run test:unit`) simulan miles de torneos y comprueban que nadie repite rival ni recibe dos pases.
+
 ## Exámenes y puntos
 
 El coach crea exámenes (`/examenes`) con preguntas de opción múltiple, verdadero/falso, respuesta corta y desarrollo, cada una con sus puntos. Los alumnos los responden en la app (una sola entrega).
