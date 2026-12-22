@@ -36,7 +36,7 @@ export default function ExamEditor() {
   const { eid } = useParams();
   const editing = !!eid;
   const nav = useNavigate();
-  const { user, isAdmin } = useAuth();
+  const { user, isStaff } = useAuth();
   const { data: exam, error } = useExam(eid ?? '');
   const { data: keys } = useKeys(eid ?? '');
   const { data: attempts } = useAttempts(eid ?? '');
@@ -72,7 +72,7 @@ export default function ExamEditor() {
     if (!editing && !periodId && periods) setPeriodId(periods.find((p) => p.status === 'abierto')?.id ?? '');
   }, [editing, periodId, periods]);
 
-  if (!isAdmin) return <p className="muted">Esta sección es solo para coaches.</p>;
+  if (!isStaff) return <p className="muted">Esta sección es solo para coaches.</p>;
   if (editing && exam === undefined) return <p>Ese examen no existe.</p>;
   if (!loaded || !periods) return <Loading error={error} />;
 

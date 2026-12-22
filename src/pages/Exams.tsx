@@ -6,7 +6,7 @@ import Standings from '../components/Standings';
 import { Loading } from '../components/ui';
 
 export default function Exams() {
-  const { isAdmin } = useAuth();
+  const { isStaff } = useAuth();
   const [params, setParams] = useSearchParams();
   const tab = params.get('t') === 'puntos' ? 'puntos' : 'examenes';
   if (!firebaseEnabled) return <p className="muted">Los exámenes necesitan Firebase (no funcionan en modo local).</p>;
@@ -15,7 +15,7 @@ export default function Exams() {
     <div className="stack">
       <div className="row-between">
         <h2>Exámenes</h2>
-        {isAdmin && tab === 'examenes' && (
+        {isStaff && tab === 'examenes' && (
           <Link to="/examenes/nuevo" className="btn">
             + Nuevo examen
           </Link>
@@ -35,13 +35,13 @@ export default function Exams() {
 }
 
 function ExamList() {
-  const { user, isAdmin } = useAuth();
+  const { user, isStaff } = useAuth();
   const { data: exams, error } = useExams();
   const { data: periods } = usePeriods();
   if (!exams || !periods) return <Loading error={error} />;
   const periodName = new Map(periods.map((p) => [p.id, p.name]));
 
-  if (isAdmin) {
+  if (isStaff) {
     if (exams.length === 0) return <p className="muted">Todavía no hay exámenes. Crea el primero con "+ Nuevo examen".</p>;
     // Agrupados por periodo, el más reciente primero
     return (

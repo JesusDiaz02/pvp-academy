@@ -312,3 +312,40 @@ span.cell { padding: 0 .3rem; border-radius: 4px; }
 .roundbox > summary h3 { margin: 0; }
 .roundbox > summary::after { content: '▾'; color: var(--muted); margin-left: .3rem; }
 .roundbox:not([open]) > summary::after { content: '▸'; }
+
+/* Liga: Segunda Temporada */
+.scrolltabs { overflow-x: auto; flex-wrap: nowrap; }
+.scrolltabs button { white-space: nowrap; flex: 0 0 auto; padding-left: .8rem; padding-right: .8rem; }
+.session-borrador { background: var(--card2); color: var(--muted); }
+.session-pendiente { background: #5a4500; color: var(--accent); }
+.session-publicada { background: #1f5a2c; color: #9ff0b0; }
+.league-table th, .league-table td { padding: .35rem .2rem; text-align: center; font-size: .8rem; }
+.league-table th:nth-child(2), .league-table td.swiss-name { text-align: left; }
+.league-table tr.me td { background: #2a2610; }
+.bar { background: var(--card2); border-radius: 6px; height: 8px; overflow: hidden; }
+.bar > div { background: var(--accent); height: 100%; }
+.catrow { display: flex; flex-direction: column; gap: .2rem; }
+.manual-tag { background: #3a2e05; color: var(--accent); border-radius: 6px; padding: 0 .3rem; font-weight: 700; }
+.entryline { display: flex; align-items: center; gap: .4rem; }
+.entryline .pos-input { width: 3.4rem; flex: 0 0 auto; text-align: center; }
+.entryline .mp-input { width: 3.4rem; flex: 0 0 auto; }
+.entryname { flex: 1; min-width: 0; }
+.gradeblock { border-bottom: 1px solid #262b55; padding: .4rem 0; }
+.gradeblock:last-child { border-bottom: 0; }
+.gradeblock select { width: auto; }
+.rubric { background: var(--card2); border-radius: 10px; padding: .5rem .6rem; margin-top: .4rem; }
+.auditlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.audititem { background: var(--card2); border-radius: 10px; padding: .5rem .7rem; display: flex; flex-direction: column; gap: .15rem; }
+
+/* Inscripciones a la temporada */
+.statgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr)); gap: .4rem; }
+.stat { background: var(--card2); border-radius: 10px; padding: .5rem; display: flex; flex-direction: column; align-items: center; }
+.stat strong { font-size: 1.4rem; color: var(--accent); }
+.enrollrow { border-bottom: 1px solid #262b55; padding: .5rem 0; display: flex; flex-direction: column; gap: .3rem; }
+.enrollrow:last-child { border-bottom: 0; }
+.enroll-inscrito { background: #1f5a2c; color: #9ff0b0; }
+.enroll-pendiente { background: #5a4500; color: var(--accent); }
+.enroll-rechazada { background: #5a1f24; color: #ffb3b8; }
+.enroll-retirado { background: var(--card2); color: var(--muted); }
+.enroll-ninguna { background: var(--card2); color: var(--muted); }
+.enrollcard { border-color: var(--accent); }

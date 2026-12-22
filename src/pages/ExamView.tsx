@@ -30,12 +30,12 @@ import { Loading } from '../components/ui';
 
 export default function ExamView() {
   const { eid = '' } = useParams();
-  const { isAdmin } = useAuth();
+  const { isStaff } = useAuth();
   const { data: exam, error } = useExam(eid);
   if (error) return <p className="muted">Este examen no está disponible.</p>;
   if (exam === null) return <Loading />;
   if (!exam) return <p>Ese examen no existe.</p>;
-  return isAdmin ? <CoachExam exam={exam} /> : <StudentExam exam={exam} />;
+  return isStaff ? <CoachExam exam={exam} /> : <StudentExam exam={exam} />;
 }
 
 // ---------------------------------------------------------------- alumno

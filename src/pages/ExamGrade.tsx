@@ -9,7 +9,7 @@ import { Loading } from '../components/ui';
 export default function ExamGrade() {
   const { eid = '', uid = '' } = useParams();
   const nav = useNavigate();
-  const { isAdmin } = useAuth();
+  const { isStaff } = useAuth();
   const { data: exam, error } = useExam(eid);
   const { data: keys } = useKeys(eid);
   const { data: attempts } = useAttempts(eid);
@@ -49,7 +49,7 @@ export default function ExamGrade() {
     return (profiles ?? []).filter((p) => !coachIds.has(p.uid)).map((p) => ({ uid: p.uid, name: p.nickname || p.name }));
   }, [profiles, coaches]);
 
-  if (!isAdmin) return <p className="muted">Esta sección es solo para coaches.</p>;
+  if (!isStaff) return <p className="muted">Esta sección es solo para coaches.</p>;
   if (error || exam === undefined) return <p>Ese examen no existe.</p>;
   if (!ready) return <Loading />;
   if (!attempt) return <p>Ese alumno no ha entregado este examen.</p>;

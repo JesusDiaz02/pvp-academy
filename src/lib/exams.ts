@@ -200,10 +200,10 @@ export function usePeriods() {
 
 /** Exámenes visibles para el usuario: el coach ve todos; el alumno solo los abiertos y cerrados. */
 export function useExams() {
-  const { isAdmin, user } = useAuth();
+  const { isStaff, user } = useAuth();
   const r = useSnap(
-    () => (user ? (isAdmin ? collection(db!, 'exams') : query(collection(db!, 'exams'), where('status', 'in', ['abierto', 'cerrado']))) : null),
-    [isAdmin, user?.uid],
+    () => (user ? (isStaff ? collection(db!, 'exams') : query(collection(db!, 'exams'), where('status', 'in', ['abierto', 'cerrado']))) : null),
+    [isStaff, user?.uid],
     (id, d) => ({ ...(d as Omit<Exam, 'id'>), id }),
   );
   return { ...r, data: r.data?.sort((a, b) => b.createdAt - a.createdAt) ?? null };

@@ -53,6 +53,31 @@ Necesita en GitHub:
 - el secreto `FIREBASE_SERVICE_ACCOUNT`: llave de la cuenta de servicio `github-deploy`, que solo puede publicar el hosting;
 - las variables `VITE_FIREBASE_*`: la misma configuración web del `.env`.
 
+## Liga: GoBaqSquad Academy — Segunda Temporada
+
+Módulo `/liga` (reglas en `src/lib/season.ts`, datos en `src/lib/seasonData.ts`). 9 de diciembre de 2026 al 28 de febrero de 2027, 12 sesiones, 100 puntos:
+
+| Categoría | Máx. | Fórmula |
+|---|---|---|
+| Constancia | 40 | sesiones asistidas × 3, + 4 si asistió a las 12 |
+| Formación | 20 | (suma de las notas de los 12 talleres / 60) × 20 |
+| Competencia | 30 | 10 mejores de 12 torneos semanales: 1.º 3, 2.º 2, 3.º 1, resto 0 |
+| Checkpoints | 10 | 3 League Challenge (1.º 2, 2.º 1; máx. 6) + League Cup (4, 3, 2, 1; máx. 4) |
+
+Desempates: Competencia, Formación, Constancia y mejor resultado en la League Cup; si siguen iguales, comparten puesto.
+
+**Decisiones acordadas:** los externos ocupan su posición real en el evento y no reciben puntos; las notas de taller van de 0 a 5 en pasos de 0,5; sin asistencia no hay nota (cuenta 0); las posiciones de los torneos semanales se cargan a mano.
+
+- **Inscripción:** cada usuario pide participar desde *Liga* con su cuenta existente (sin pedir datos otra vez), acepta las reglas y queda en **solicitud pendiente** hasta que el administrador la apruebe (*Administrar → Inscripciones*). Estados: no inscrito, solicitud pendiente, inscrito, solicitud rechazada y retirado. El jugador se puede retirar por su cuenta; el administrador también puede rechazar, retirar, reinscribir, modificar o inscribir directamente. Se guarda en `seasons/{id}/enrollments/{uid}`, ligada a la temporada: en la próxima el mismo usuario se vuelve a inscribir sin cuenta nueva. Solo los **inscritos** suman puntos y salen en la clasificación; la inscripción no suma nada por sí sola. Quien se inscribe tarde conserva su fecha real: registrarle asistencia, notas o resultados de sesiones **anteriores** a su inscripción exige evidencia, que queda en el historial.
+- **Roles:** administrador (el coach), docente (talleres, preguntas, notas; lo asigna el coach principal en el Panel del coach) y jugador. Las reglas de Firestore los hacen cumplir: el docente solo puede tocar el taller y las notas de una sesión; el historial y los ajustes solo se agregan.
+- **Sesiones:** borrador → pendiente de validación → publicada. Solo lo publicado cuenta. Las correcciones a una sesión publicada exigen motivo y quedan en el historial (jugador, categoría, valor anterior y nuevo, responsable, fecha). Las del docente esperan la validación del administrador.
+- **Clasificación publicada:** se guarda en `seasons/{id}/standings/current` y el desglose de cada jugador en `progress/{uid}`; los jugadores no leen las sesiones en bruto.
+- **Ajustes manuales:** suman aparte de lo calculado, se muestran separados, exigen motivo y no pasan el máximo de la categoría; las excepciones quedan marcadas.
+- **Jornadas anteriores:** *Administrar → Sesiones → Registrar la primera jornada (9 dic 2026)* (o "Registrar jornada anterior"). No se duplica una sesión con el mismo número o fecha; si ya existe, se abre para completarla.
+- **Retos especiales:** prueba piloto en `/liga/retos`; no dan puntos.
+
+Pruebas: `npm run test:unit` (fórmulas, desempates y validaciones) y `npm run test:e2e` (permisos por rol y recorrido completo con los emuladores).
+
 ## Torneos en formato suizo
 
 Al crear un torneo se elige el formato: **suizo + fase final** (por defecto) o **manual** (el coach arma los combates). La lógica está en `src/lib/swiss.ts` y sigue el Manual de reglas de los torneos de Play! Pokémon (rev. 1/9/2026, §5.3 y §5.5; variante 4 de Pokémon GO):

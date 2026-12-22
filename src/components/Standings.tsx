@@ -6,7 +6,7 @@ import { Loading } from './ui';
 
 /** Tabla de puntos por periodo. El coach ve todo; el alumno ve lo suyo, y la tabla completa si el coach la publicó. */
 export default function Standings() {
-  const { user, isAdmin } = useAuth();
+  const { user, isStaff } = useAuth();
   const { data: periods, error } = usePeriods();
   const [sel, setSel] = useState<string>();
   const period = periods?.find((p) => p.id === sel) ?? periods?.find((p) => p.status === 'abierto') ?? periods?.[0];
@@ -14,8 +14,8 @@ export default function Standings() {
 
   return (
     <div className="stack">
-      {isAdmin && <PeriodAdmin periods={periods} period={period} onSelect={setSel} />}
-      {!isAdmin && periods.length > 1 && (
+      {isStaff && <PeriodAdmin periods={periods} period={period} onSelect={setSel} />}
+      {!isStaff && periods.length > 1 && (
         <select value={period?.id} onChange={(e) => setSel(e.target.value)} aria-label="Periodo">
           {periods.map((p) => (
             <option key={p.id} value={p.id}>
@@ -26,9 +26,9 @@ export default function Standings() {
         </select>
       )}
       {!period ? (
-        <p className="muted">{isAdmin ? 'Crea un periodo para empezar a acumular puntos.' : 'Todavía no hay periodos con puntos.'}</p>
+        <p className="muted">{isStaff ? 'Crea un periodo para empezar a acumular puntos.' : 'Todavía no hay periodos con puntos.'}</p>
       ) : (
-        <Table period={period} admin={isAdmin} uid={user?.uid} />
+        <Table period={period} admin={isStaff} uid={user?.uid} />
       )}
     </div>
   );

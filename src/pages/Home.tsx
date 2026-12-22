@@ -64,6 +64,11 @@ export default function Home() {
           <strong>Pokédex PvP</strong>
           <span className="muted small">Stats y movimientos con datos de PvP</span>
         </Link>
+        <Link to="/liga" className="card tile">
+          <span className="tile-icon">🏅</span>
+          <strong>Liga · Segunda Temporada</strong>
+          <span className="muted small">Clasificación, tus puntos y cómo se puntúa</span>
+        </Link>
         <Link to="/examenes" className="card tile">
           <span className="tile-icon">📝</span>
           <strong>Exámenes</strong>

@@ -20,7 +20,11 @@ type AuthCtx = {
   loading: boolean;
   /** Coach del grupo: existe el documento admins/{uid} en Firestore. */
   isAdmin: boolean;
-  /** Coach principal: el único que nombra o quita coaches. */
+  /** Docente: maneja talleres, preguntas y calificaciones (existe el documento teachers/{uid}). */
+  isTeacher: boolean;
+  /** Personal: administrador (coach) o docente. */
+  isStaff: boolean;
+  /** Coach principal: el único que nombra o quita coaches y docentes. */
   isOwner: boolean;
   /** Le falta el nickname o el código de entrenador: hay que pedírselos antes de usar la app. */
   needsProfile: boolean;
@@ -41,6 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(!firebaseEnabled);
   const [isAdmin, setIsAdmin] = useState(!firebaseEnabled);
   const [adminReady, setAdminReady] = useState(false);
+  const [isTeacher, setIsTeacher] = useState(false);
+  const [teacherReady, setTeacherReady] = useState(false);
   /** undefined = cargando; null = todavía no tiene documento de perfil. */
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [registering, setRegistering] = useState(false);
@@ -56,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (a) saveProfile(a).catch(() => {});
       else {
         setIsAdmin(false);
+        setIsTeacher(false);
         setProfile(undefined);
       }
     });
@@ -65,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!db || !account) return;
     setAdminReady(false);
+    setTeacherReady(false);
     setProfile(undefined);
     const offAdmin = onSnapshot(
       doc(db, 'admins', account.uid),
@@ -77,6 +85,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAdminReady(true);
       },
     );
+    const offTeacher = onSnapshot(
+      doc(db, 'teachers', account.uid),
+      (d) => {
+        setIsTeacher(d.exists());
+        setTeacherReady(true);
+      },
+      () => {
+        setIsTeacher(false);
+        setTeacherReady(true);
+      },
+    );
     const offProfile = onSnapshot(
       doc(db, 'users', account.uid),
       (d) => setProfile(d.exists() ? ({ ...(d.data() as Profile), uid: d.id } as Profile) : null),
@@ -84,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
     return () => {
       offAdmin();
+      offTeacher();
       offProfile();
     };
   }, [account?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,13 +111,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const user: AppUser | null = !firebaseEnabled
     ? LOCAL_USER
     : account && { ...account, name: profile?.nickname || pendingNick || account.name, trainerCode: profile?.trainerCode };
-  const loading = firebaseEnabled && (!authReady || (!!account && (!adminReady || profile === undefined)));
+  const loading = firebaseEnabled && (!authReady || (!!account && (!adminReady || !teacherReady || profile === undefined)));
   const needsProfile = firebaseEnabled && !!account && !loading && !registering && !(profile?.nickname && profile?.trainerCode);
 
   const value: AuthCtx = {
     user,
     loading,
     isAdmin,
+    isTeacher,
+    isStaff: isAdmin || isTeacher,
     isOwner: firebaseEnabled ? account?.uid === OWNER_UID : true,
     needsProfile,
     profile: profile ?? null,

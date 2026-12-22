@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { firebaseEnabled } from '../lib/firebase';
-import { OWNER_UID, setCoach, useCoaches, useProfiles, type Profile } from '../lib/roles';
+import { OWNER_UID, setCoach, setTeacher, useCoaches, useProfiles, useTeachers, type Profile } from '../lib/roles';
 import { useAllTeams } from '../lib/teams';
 import { Loading } from '../components/ui';
 import CopyCode from '../components/CopyCode';
@@ -11,6 +11,7 @@ export default function CoachPanel() {
   const { isAdmin, isOwner } = useAuth();
   const { items: profiles, error } = useProfiles();
   const { items: coaches } = useCoaches();
+  const { items: teachers } = useTeachers();
   const { teams } = useAllTeams();
   const [busy, setBusy] = useState<string>();
   const [msg, setMsg] = useState('');
@@ -20,6 +21,7 @@ export default function CoachPanel() {
   if (!profiles) return <Loading error={error} />;
 
   const coachIds = new Set((coaches ?? []).map((c) => c.uid));
+  const teacherIds = new Set((teachers ?? []).map((c) => c.uid));
   const teamCount = (uid: string) => (teams ?? []).filter((t) => t.ownerId === uid).length;
   const role = (uid: string) => (uid === OWNER_UID ? 0 : coachIds.has(uid) ? 1 : 2);
   const shown = (p: Profile) => p.nickname || p.name;
@@ -32,6 +34,20 @@ export default function CoachPanel() {
     setMsg('');
     try {
       await setCoach(p.uid, shown(p), on);
+    } catch (e) {
+      setMsg(`⚠️ ${(e as Error).message}`);
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const toggleTeacher = async (p: Profile) => {
+    const on = !teacherIds.has(p.uid);
+    if (!confirm(on ? `¿Hacer docente a ${shown(p)}? Podrá crear talleres y exámenes y calificar, pero no cambiar la asistencia ni publicar.` : `¿Quitarle el rol de docente a ${shown(p)}?`)) return;
+    setBusy(p.uid);
+    setMsg('');
+    try {
+      await setTeacher(p.uid, shown(p), on);
     } catch (e) {
       setMsg(`⚠️ ${(e as Error).message}`);
     } finally {
@@ -57,7 +73,8 @@ export default function CoachPanel() {
               {p.photo ? <img className="avatar" src={p.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">{shown(p)[0]?.toUpperCase()}</span>}
               <div className="userrow-main">
                 <strong>{shown(p)}</strong>{' '}
-                {p.uid === OWNER_UID ? <span className="pill coach-pill">Coach principal</span> : coachIds.has(p.uid) ? <span className="pill coach-pill">Coach</span> : <span className="pill">Alumno</span>}
+                {p.uid === OWNER_UID ? <span className="pill coach-pill">Coach principal</span> : coachIds.has(p.uid) ? <span className="pill coach-pill">Coach</span> : <span className="pill">Jugador</span>}
+                {teacherIds.has(p.uid) && <span className="pill status-en_curso"> Docente</span>}
                 <div className="muted small">
                   {p.nickname && p.name !== p.nickname ? `${p.name} · ` : ''}
                   {p.email}
@@ -69,9 +86,14 @@ export default function CoachPanel() {
                 </div>
               </div>
               {isOwner && p.uid !== OWNER_UID && (
-                <button className={`btn small ${coachIds.has(p.uid) ? 'ghost' : ''}`} disabled={busy === p.uid} onClick={() => toggle(p)}>
-                  {coachIds.has(p.uid) ? 'Quitar coach' : 'Hacer coach'}
-                </button>
+                <span className="stack-sm" style={{ alignItems: 'stretch' }}>
+                  <button className={`btn small ${coachIds.has(p.uid) ? 'ghost' : ''}`} disabled={busy === p.uid} onClick={() => toggle(p)}>
+                    {coachIds.has(p.uid) ? 'Quitar coach' : 'Hacer coach'}
+                  </button>
+                  <button className={`btn small ${teacherIds.has(p.uid) ? 'ghost' : ''}`} disabled={busy === p.uid} onClick={() => toggleTeacher(p)}>
+                    {teacherIds.has(p.uid) ? 'Quitar docente' : 'Hacer docente'}
+                  </button>
+                </span>
               )}
               {p.uid === OWNER_UID && <span title="Este rol no se puede quitar">🔒</span>}
             </div>

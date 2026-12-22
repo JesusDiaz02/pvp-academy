@@ -10,12 +10,26 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    // Docente: existe teachers/{uid}. Solo el coach principal lo crea o lo borra.
+    function isTeacher() {
+      return signedIn() && exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+    }
+    // Personal: administrador (coach) o docente.
+    function isStaff() { return isAdmin() || isTeacher(); }
     function coachFields() { return ['coachNotes', 'coachName', 'coachAt']; }
 
     match /admins/{uid} {
       // Cada quien puede saber si es coach; los coaches ven la lista completa.
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
       // Solo el coach principal nombra o quita coaches, y su propio rol es intocable.
+      allow create, delete: if isOwner() && uid != ownerUid();
+      allow update: if false;
+    }
+
+    match /teachers/{uid} {
+      // Cada quien puede saber si es docente; el personal ve la lista completa.
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
+      // Solo el coach principal nombra o quita docentes.
       allow create, delete: if isOwner() && uid != ownerUid();
       allow update: if false;
     }
@@ -28,7 +42,7 @@ service cloud.firestore {
             && (!('trainerCode' in d) || (d.trainerCode is string && d.trainerCode.matches('^[0-9]{12}$')))
             && (!('moveLang' in d) || d.moveLang in ['la', 'es', 'en']);
       }
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
       allow write: if signedIn() && request.auth.uid == uid && validTrainer(request.resource.data);
     }
 
@@ -100,14 +114,14 @@ service cloud.firestore {
     // Periodos (temporadas) de exámenes y su tabla de puntos. Ver src/lib/exams.ts.
     match /periods/{pid} {
       allow read: if signedIn();
-      allow write: if isAdmin();
+      allow write: if isStaff();
 
       // Puntos por alumno (solo exámenes cerrados): el coach ve todos; cada alumno el suyo;
       // todos, si el coach publicó la tabla del periodo.
       match /standings/{uid} {
-        allow read: if signedIn() && (isAdmin() || request.auth.uid == uid
+        allow read: if signedIn() && (isStaff() || request.auth.uid == uid
                     || get(/databases/$(database)/documents/periods/$(pid)).data.publicTable == true);
-        allow write: if isAdmin();
+        allow write: if isStaff();
       }
     }
 
@@ -116,27 +130,102 @@ service cloud.firestore {
     match /exams/{eid} {
       function exam() { return get(/databases/$(database)/documents/exams/$(eid)).data; }
 
-      allow read: if signedIn() && (isAdmin() || resource.data.status in ['abierto', 'cerrado']);
-      allow write: if isAdmin();
+      allow read: if signedIn() && (isStaff() || resource.data.status in ['abierto', 'cerrado']);
+      allow write: if isStaff();
 
       // Respuestas correctas: coaches siempre; alumnos solo cuando el examen está cerrado y el coach lo permitió.
       match /private/{doc} {
-        allow read: if isAdmin() || (signedIn() && exam().status == 'cerrado' && exam().reveal == true);
-        allow write: if isAdmin();
+        allow read: if isStaff() || (signedIn() && exam().status == 'cerrado' && exam().reveal == true);
+        allow write: if isStaff();
       }
 
       // Lo que respondió el alumno: una sola entrega, mientras el examen está abierto. Nadie la edita.
       match /attempts/{uid} {
-        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
         allow create: if signedIn() && request.auth.uid == uid && exam().status == 'abierto'
                       && request.resource.data.uid == uid
                       && request.resource.data.keys().hasOnly(['uid', 'name', 'answers', 'submittedAt']);
-        allow delete: if isAdmin();
+        allow delete: if isStaff();
       }
 
       // Calificación: la escribe un coach; el alumno ve la suya cuando el examen se cierra.
       match /grades/{uid} {
-        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid && exam().status == 'cerrado');
+        allow read: if isStaff() || (signedIn() && request.auth.uid == uid && exam().status == 'cerrado');
+        allow write: if isStaff();
+      }
+    }
+
+    // GoBaqSquad Academy — Segunda Temporada. Ver src/lib/season.ts y src/lib/seasonData.ts.
+    //  - El administrador maneja todo. El docente solo puede tocar el taller y las notas de las sesiones.
+    //  - Los jugadores leen la clasificación publicada y su propio progreso; nunca las sesiones en bruto.
+    //  - El historial de cambios y los ajustes manuales solo se agregan: nadie los edita ni los borra.
+    match /seasons/{sid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+
+      // Inscripción de cada usuario a la temporada (un documento por usuario). Reutiliza la cuenta existente.
+      //  - El usuario pide inscribirse (siempre queda "pendiente" y debe aceptar las reglas), se retira
+      //    o vuelve a solicitar. Aprobar, rechazar o modificar es solo del administrador.
+      //  - Solo los "inscrito" entran a la clasificación.
+      match /enrollments/{uid} {
+        function ownFields() {
+          return request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt', 'requestedAt', 'requestedDate', 'acceptedRules', 'acceptedAt', 'rulesVersion', 'withdrawnAt', 'name']);
+        }
+        allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
+        allow create: if isAdmin() || (signedIn() && request.auth.uid == uid
+          && request.resource.data.uid == uid
+          && request.resource.data.status == 'pendiente'
+          && request.resource.data.acceptedRules == true
+          && request.resource.data.keys().hasOnly(['uid', 'seasonId', 'name', 'status', 'requestedAt', 'requestedDate', 'enrolledDate', 'acceptedRules', 'acceptedAt', 'rulesVersion', 'updatedAt']));
+        allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+          && request.resource.data.uid == uid && ownFields()
+          && ((resource.data.status in ['inscrito', 'pendiente'] && request.resource.data.status == 'retirado')
+              || (resource.data.status in ['retirado', 'rechazada'] && request.resource.data.status == 'pendiente'
+                  && request.resource.data.acceptedRules == true)));
+        allow delete: if isAdmin();
+      }
+
+      match /sessions/{id} {
+        allow read: if isStaff();
+        allow create, delete: if isAdmin();
+        allow update: if isAdmin() || (isTeacher()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grades', 'rubric', 'workshop', 'updatedAt', 'updatedBy']));
+      }
+
+      match /checkpoints/{id} {
+        allow read: if isStaff();
+        allow write: if isAdmin();
+      }
+
+      match /adjustments/{id} {
+        allow read: if isStaff();
+        allow create: if isAdmin() && request.resource.data.by == request.auth.uid;
+        allow update, delete: if false;
+      }
+
+      match /audit/{id} {
+        allow read: if isStaff();
+        // El personal deja constancia de lo que cambia; el jugador solo de sus propios movimientos de inscripción.
+        allow create: if (isStaff() && request.resource.data.by == request.auth.uid)
+          || (signedIn() && request.resource.data.by == request.auth.uid && request.resource.data.playerUid == request.auth.uid
+              && request.resource.data.action in ['inscripción: solicitud', 'inscripción: retiro']);
+        allow update, delete: if false;
+      }
+
+      // Clasificación publicada (la ven todos) y progreso de cada jugador (solo él y el personal).
+      match /standings/{doc} {
+        allow read: if signedIn();
+        allow write: if isAdmin();
+      }
+      match /progress/{uid} {
+        allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
+        allow write: if isAdmin();
+      }
+
+      // Retos especiales (prueba piloto, sin puntos).
+      match /challenges/{id} {
+        allow read: if signedIn();
         allow write: if isAdmin();
       }
     }

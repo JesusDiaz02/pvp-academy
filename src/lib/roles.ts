@@ -26,6 +26,13 @@ export async function saveTrainerInfo(uid: string, nickname: string, trainerCode
 }
 export type Coach = { uid: string; name?: string; grantedAt?: number };
 
+/** Solo el coach principal puede llamarla con éxito (lo exigen las reglas). */
+export async function setTeacher(uid: string, name: string, on: boolean) {
+  if (!db) return;
+  if (on) await setDoc(doc(db, 'teachers', uid), { name, grantedAt: Date.now() });
+  else await deleteDoc(doc(db, 'teachers', uid));
+}
+
 /** Perfil público dentro del grupo; cada usuario escribe el suyo al iniciar sesión. */
 export async function saveProfile(p: Profile) {
   if (!db) return;
@@ -55,4 +62,5 @@ function useCollection<T>(name: string, map: (id: string, data: Record<string, u
 }
 
 export const useProfiles = () => useCollection<Profile>('users', (uid, d) => ({ ...(d as Omit<Profile, 'uid'>), uid }));
+export const useTeachers = () => useCollection<Coach>('teachers', (uid, d) => ({ ...(d as Omit<Coach, 'uid'>), uid }));
 export const useCoaches = () => useCollection<Coach>('admins', (uid, d) => ({ ...(d as Omit<Coach, 'uid'>), uid }));
