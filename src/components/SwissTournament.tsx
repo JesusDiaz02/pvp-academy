@@ -3,8 +3,7 @@ import { addRound, deleteRound, pairingToMatches, saveSwissConfig, type Entry, t
 import { cutRoundLabel, firstCutRound, nextCutRound, pairRound, recommendedCut, recommendedRounds, swissStandings, type SMatch } from '../lib/swiss';
 import CopyCode from './CopyCode';
 import MatchRow from './MatchRow';
-
-const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
+import StandingsTable from './StandingsTable';
 
 type Next = { kind: 'round1' } | { kind: 'swiss'; round: number } | { kind: 'cut1' } | { kind: 'cutnext'; round: number } | { kind: 'wait'; pending: number } | { kind: 'done' };
 
@@ -178,51 +177,8 @@ export default function SwissTournament({ t, players, matches, entries, uid, isA
       )}
       {live && !myOpen && myBye && <p className="card small">🛋️ En la ronda {myBye.round} tienes pase: cuenta como victoria.</p>}
 
-      {swissMs.some((m) => m.winner) && (
-        <section className="card stack-sm">
-          <h3>Clasificación</h3>
-          <table className="mtable swiss-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Jugador</th>
-                <th>G-P</th>
-                <th>Pts</th>
-                <th title="% de victorias de los rivales (1.er desempate)">%Riv</th>
-                <th title="% de victorias de los rivales de los rivales (2.º desempate)">%RR</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.uid} className={`${cfg.cut >= 2 && r.rank === cfg.cut ? 'cutline' : ''} ${cfg.cut >= 2 && r.rank <= cfg.cut && !r.dropped ? 'incut' : ''}`}>
-                  <td>{r.rank}</td>
-                  <td className="swiss-name">
-                    {r.name}
-                    {r.dropped && <span className="muted small"> (retirado)</span>}
-                    {r.byes > 0 && <span className="muted small" title="Pase automático"> 🛋️</span>}
-                  </td>
-                  <td>
-                    {r.wins}-{r.losses}
-                  </td>
-                  <td>
-                    <strong>{r.points}</strong>
-                  </td>
-                  <td className="small">{pct(r.owp)}</td>
-                  <td className="small">{pct(r.oowp)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <details className="small">
-            <summary>¿Cómo se ordena?</summary>
-            <p className="muted small">
-              Victoria = 3 puntos (el pase cuenta como victoria). Si empatan en puntos: 1.º % de victorias de los rivales (%Riv), 2.º % de victorias de los rivales de sus rivales (%RR) y, si solo dos
-              siguen empatados y ya jugaron entre sí, gana quien venció al otro. El pase no cuenta en los desempates. Cada rival se valora entre 25 % y 100 % (75 % máx. si se retiró).
-              {cfg.cut >= 2 ? ` Los primeros ${cfg.cut} pasan a la fase final.` : ''}
-            </p>
-          </details>
-        </section>
-      )}
+      {swissMs.some((m) => m.winner) && <StandingsTable rows={rows} cut={cfg.cut} />}
+
       {roundBlocks.map((b, i) => (
         <details key={b.key} className="card roundbox" open={i === 0 || !complete(b.ms)}>
           <summary>

@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, deleteField, doc, getDocs, setDoc, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
 import { db } from './firebase';
 import { useSnap } from './live';
 import { recommendedCut, recommendedRounds, type Pairing } from './swiss';
@@ -29,6 +29,11 @@ export type Tournament = {
   /** Torneos anteriores no lo tienen: son manuales. */
   format?: TournamentFormat;
   swiss?: SwissConfig;
+  /**
+   * Torneo manual: participante que se usó de relleno para el pase (cuando eran impares). Sus combates cuentan como
+   * pases para el otro jugador y él no sale en la tabla ni en los desempates.
+   */
+  byeUid?: string;
 };
 
 /**
@@ -145,8 +150,27 @@ export async function withdraw(tid: string, uid: string) {
   await b.commit();
 }
 
-export const addMatch = (tid: string, m: Pick<Match, 'round' | 'a' | 'b' | 'aName' | 'bName'>) =>
-  addDoc(sub(tid, 'matches'), { ...m, winner: null, score: '', createdAt: Date.now() });
+/** Agrega un combate a mano. Con `bye`, es un pase automático para `a`: gana sin rival (no hace falta un participante de relleno). */
+export const addMatch = (tid: string, m: Pick<Match, 'round' | 'a' | 'b' | 'aName' | 'bName'> & { bye?: boolean }) =>
+  addDoc(sub(tid, 'matches'), clean({ ...m, winner: m.bye ? m.a : null, score: '', createdAt: Date.now() }));
+
+/** Marca (o desmarca con null) a un participante como el relleno que se usó para el pase. */
+export const setByePlaceholder = (tid: string, uid: string | null) => updateDoc(tRef(tid), { byeUid: uid ?? deleteField() });
+
+/**
+ * Convierte los combates contra el participante de relleno en pases para su rival, para mostrarlos y
+ * calcular la clasificación como en el programa oficial. No modifica lo guardado.
+ */
+export function normalizeMatches(t: Pick<Tournament, 'byeUid'>, matches: Match[]): Match[] {
+  const f = t.byeUid;
+  if (!f) return matches;
+  return matches.map((m) => {
+    if (m.bye || (m.a !== f && m.b !== f)) return m;
+    const other = m.a === f ? m.b : m.a;
+    const otherName = m.a === f ? m.bName : m.aName;
+    return { ...m, a: other, aName: otherName, b: '', bName: 'Pase', bye: true, winner: other, score: '' };
+  });
+}
 
 /** Guarda la configuración del sorteo (quiénes entran, premios, sin repetir). */
 export const saveRaffle = (tid: string, r: Raffle) => updateDoc(tRef(tid), { raffle: clean(r) });
@@ -207,18 +231,3 @@ export function useMatches(tid: string) {
 /** Equipos inscritos que el usuario puede ver: todos (si puede) o solo el suyo. */
 export const useEntries = (tid: string, uid: string | undefined, all: boolean) =>
   useSnap(() => (all ? sub(tid, 'entries') : uid ? doc(sub(tid, 'entries'), uid) : null), [tid, uid, all], (_id, d) => d as Entry);
-
-/** Tabla: victorias, derrotas y juegos a favor/en contra (si se cargó el marcador, p. ej. "2-1"). */
-export function standings(players: Player[], matches: Match[]) {
-  const row = new Map(players.map((p) => [p.uid, { uid: p.uid, name: p.name, w: 0, l: 0, gf: 0, ga: 0 }]));
-  for (const m of matches) {
-    if (!m.winner) continue;
-    const loser = m.winner === m.a ? m.b : m.a;
-    const [gw, gl] = /^(\d)-(\d)$/.test(m.score) ? m.score.split('-').map(Number) : [0, 0];
-    const W = row.get(m.winner);
-    const L = row.get(loser);
-    if (W) Object.assign(W, { w: W.w + 1, gf: W.gf + gw, ga: W.ga + gl });
-    if (L) Object.assign(L, { l: L.l + 1, gf: L.gf + gl, ga: L.ga + gw });
-  }
-  return [...row.values()].sort((a, b) => b.w - a.w || a.l - b.l || b.gf - b.ga - (a.gf - a.ga) || a.name.localeCompare(b.name));
-}

@@ -185,9 +185,10 @@ await step('Beto reporta que ganó Ana 2-1 y ya no puede cambiarlo', async () =>
   if (await pb.getByRole('button', { name: 'Corregir resultado' }).count()) throw new Error('el jugador puede corregir');
 }, pb);
 await step('Ana ve la tabla en vivo', async () => {
-  await pa.getByText('Tabla', { exact: true }).waitFor({ timeout: 8000 });
-  const t = (await pa.locator('.standings').innerText()).replace(/\s+/g, ' ');
-  if (!/1 Ana 1 0 2-1/.test(t)) throw new Error(t);
+  await pa.locator('.swiss-table').waitFor({ timeout: 8000 });
+  const rows = (await pa.locator('.swiss-table tbody tr').allInnerTexts()).map((r) => r.replace(/\s+/g, ' ').trim());
+  // desempates oficiales (%Riv y %RR), no diferencia de juegos
+  if (!/^1 Ana 1-0 3 25% 100%$/.test(rows[0]) || !/^2 Beto 0-1 0 100% 25%$/.test(rows[1])) throw new Error(rows.join(' | '));
   await pa.screenshot({ path: 'tests/e2e/shots/match-standings.png', fullPage: true });
 }, pa);
 await step('coach corrige a 3-2 (al mejor de 5)', async () => {
@@ -195,6 +196,31 @@ await step('coach corrige a 3-2 (al mejor de 5)', async () => {
   await pc.locator('.match select').selectOption('3-2');
   await pc.getByRole('button', { name: 'Ganó Ana' }).click();
   await pa.locator('.match .vs', { hasText: '3-2' }).waitFor({ timeout: 8000 });
+}, pc);
+await step('pase automático en un torneo manual: no hace falta un participante de relleno', async () => {
+  const f = pc.locator('form.addmatch');
+  await f.locator('input[type=number]').fill('2');
+  await f.locator('select').nth(0).selectOption({ label: 'Ana' });
+  await f.locator('select').nth(1).selectOption({ label: '🛋️ Pase automático (sin rival)' });
+  await f.getByRole('button', { name: 'Agregar' }).click();
+  await pc.locator('.match', { hasText: 'Pase automático' }).waitFor({ timeout: 8000 });
+  await pa.locator('.swiss-table tbody tr', { hasText: 'Ana' }).filter({ hasText: '2-0' }).waitFor({ timeout: 8000 }); // el pase cuenta como victoria
+  if (!(await pa.locator('.swiss-table tbody tr', { hasText: 'Ana' }).innerText()).includes('🛋️')) throw new Error('falta la marca del pase');
+  await pc.getByRole('button', { name: 'Borrar pase' }).click(); // un pase puesto por error se puede borrar
+  await pa.locator('.swiss-table tbody tr', { hasText: 'Ana' }).filter({ hasText: '1-0' }).waitFor({ timeout: 8000 });
+}, pc);
+await step('torneo ya jugado con un participante de relleno: se marca y sus combates pasan a ser pases', async () => {
+  const d = pc.locator('details.participant', { hasText: 'Beto' });
+  await d.locator('summary').click();
+  await d.getByRole('button', { name: 'Es el relleno del pase' }).click();
+  await d.locator('.pill', { hasText: 'relleno del pase' }).waitFor({ timeout: 8000 });
+  await pc.locator('.match', { hasText: 'Pase automático' }).first().waitFor({ timeout: 8000 });
+  await pa.waitForFunction(() => document.querySelectorAll('.swiss-table tbody tr').length === 1, null, { timeout: 8000 }); // le llega en vivo
+  const rows = (await pa.locator('.swiss-table tbody tr').allInnerTexts()).map((r) => r.replace(/\s+/g, ' ').trim());
+  if (rows.length !== 1 || !/^1 Ana 🛋️ 1-0 3 /.test(rows[0]) || rows.some((r) => /Beto/.test(r))) throw new Error('el relleno no debe salir en la tabla: ' + rows.join(' | '));
+  await pc.screenshot({ path: 'tests/e2e/shots/manual-relleno.png', fullPage: true });
+  await d.getByRole('button', { name: 'Ya no es el relleno del pase' }).click();
+  await pa.locator('.swiss-table tbody tr', { hasText: 'Beto' }).waitFor({ timeout: 8000 });
 }, pc);
 await step('Xavi no ve botones para reportar', async () => {
   if (await px.getByRole('button', { name: /Ganó/ }).count()) throw new Error('ve botones');

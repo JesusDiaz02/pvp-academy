@@ -150,8 +150,9 @@ test('el pase cuenta como victoria pero no en los desempates', () => {
   assert.equal(by.C.points, 6); // pase + victoria
   assert.equal(by.C.byes, 1);
   assert.equal(by.B.points, 3); // solo el pase
-  // % de victorias para desempates: C 1 victoria real de 2 rondas = 50 %; B 0 de 2 → 25 %; A 1 de 2 = 50 %
-  assert.equal(by.A.owp, (0.25 + 0.5) / 2); // sus rivales: B (25 %) y C (50 %)
+  // % de victorias para desempates: la ronda del pase no se incluye (ni como victoria ni como ronda jugada).
+  // C: 1 victoria real de 1 combate = 100 %; B: 0 de 1 = 0 % → mínimo 25 %; A: 1 de 2 = 50 %.
+  assert.equal(by.A.owp, (0.25 + 1) / 2); // sus rivales: B (25 %) y C (100 %)
   assert.equal(rows[0].uid, 'C');
 });
 
@@ -208,4 +209,31 @@ test('llaves de la fase final', () => {
   assert.deepEqual(r2.map((x) => `${x.a}v${x.b}`), ['1v4', '2v3']);
   assert.deepEqual([2, 4, 8, 16].map(S.cutRoundLabel), ['Final', 'Semifinal', 'Cuartos de final', 'Octavos de final']);
   assert.deepEqual([2, 4, 8, 16].map(S.cutRounds), [1, 2, 3, 4]);
+});
+
+test('Reproduce el programa oficial de Play! Pokémon con un torneo real (7 jugadores, 3 rondas, 3 pases)', () => {
+  // Torneo MARTES de Pokémon GO: los pases salieron para Jhonny (R1), Valeria (R2) y Sofia (R3).
+  const names = { jorge: 'jorge', jhonny: 'Jhonny', valeria: 'Valeria', luis: 'luis', kevin: 'kevin', sofia: 'Sofia', miguel: 'Miguel' };
+  const players = Object.entries(names).map(([uid, name]) => ({ uid, name }));
+  const m = (round, a, b, winner) => ({ round, stage: 'suizo', a, b, winner, score: '2-0' });
+  const bye = (round, a) => ({ round, stage: 'suizo', a, b: '', bye: true, winner: a });
+  const matches = [
+    m(1, 'miguel', 'kevin', 'kevin'), m(1, 'luis', 'sofia', 'luis'), bye(1, 'jhonny'), m(1, 'jorge', 'valeria', 'jorge'),
+    m(2, 'luis', 'jhonny', 'jhonny'), m(2, 'miguel', 'sofia', 'miguel'), bye(2, 'valeria'), m(2, 'jorge', 'kevin', 'jorge'),
+    m(3, 'jhonny', 'jorge', 'jorge'), m(3, 'luis', 'kevin', 'luis'), m(3, 'valeria', 'miguel', 'valeria'), bye(3, 'sofia'),
+  ];
+  const rows = S.swissStandings(players, matches);
+  const pct = (x) => Math.round(x * 10000) / 100;
+  // Lo que mostró el programa oficial: clasificación, puntos, % de victorias de los rivales y de los rivales de los rivales
+  const oficial = [
+    ['jorge', 9, 44.44, 72.22], ['jhonny', 6, 83.33, 40.28], ['valeria', 6, 66.67, 40.28], ['luis', 6, 36.11, 66.67],
+    ['kevin', 3, 66.67, 38.89], ['sofia', 3, 50.0, 36.11], ['miguel', 3, 36.11, 61.11],
+  ];
+  assert.deepEqual(rows.map((r) => r.uid), oficial.map((o) => o[0]), 'mismo orden');
+  for (const [uid, points, owp, oowp] of oficial) {
+    const r = rows.find((x) => x.uid === uid);
+    assert.equal(r.points, points, `${uid}: puntos`);
+    assert.equal(pct(r.owp), owp, `${uid}: % de victorias de los rivales`);
+    assert.equal(pct(r.oowp), oowp, `${uid}: % de victorias de los rivales de los rivales`);
+  }
 });

@@ -71,6 +71,7 @@ export type Row = {
   /** Juegos ganados y perdidos (si se cargó el marcador). */
   gw: number;
   gl: number;
+  /** Combates jugados de verdad (el pase no cuenta). */
   played: number;
   /** Ya no está inscrito: se conserva porque sus rivales jugaron contra él. */
   dropped: boolean;
@@ -107,7 +108,7 @@ export function swissStandings(players: SPlayer[], matches: SMatch[], names: Rec
   for (const m of swiss) {
     if (m.bye) {
       const r = ensure(m.a);
-      if (m.winner) Object.assign(r, { wins: r.wins + 1, byes: r.byes + 1, played: r.played + 1 });
+      if (m.winner) Object.assign(r, { wins: r.wins + 1, byes: r.byes + 1 });
       continue;
     }
     const A = ensure(m.a);
@@ -124,8 +125,10 @@ export function swissStandings(players: SPlayer[], matches: SMatch[], names: Rec
     B.opps.push(m.a);
   }
 
-  const done = Math.max(completedRounds(matches), 1);
-  const wp = (r: Row & { winsNoBye: number }) => (r.dropped ? clamp(r.winsNoBye / Math.max(r.played, 1), 0.25, 0.75) : clamp(r.winsNoBye / done, 0.25, 1));
+  // % de victorias de un rival para los desempates. La ronda del pase no se incluye: ni como victoria ni como ronda
+  // jugada (así lo calcula el programa oficial de Play! Pokémon: victorias reales / combates reales, mínimo 25 %;
+  // máximo 75 % si se retiró).
+  const wp = (r: Row & { winsNoBye: number }) => clamp(r.winsNoBye / Math.max(r.played, 1), 0.25, r.dropped ? 0.75 : 1);
   const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
   for (const r of rows.values()) r.points = r.wins * 3;
   for (const r of rows.values()) r.owp = avg(r.opps.map((o) => wp(rows.get(o)!)));

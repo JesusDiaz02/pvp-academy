@@ -26,6 +26,18 @@ export default function MatchRow({ t, m, uid, isAdmin }: { t: Tournament; m: Mat
           <span className="side lost">—</span>
         </div>
         <span className="muted small">Pase automático: cuenta como victoria, pero no en los desempates.</span>
+        {isAdmin && (
+          <button
+            className="btn ghost small"
+            style={{ alignSelf: 'flex-start' }}
+            aria-label="Borrar pase"
+            onClick={async () => {
+              if (confirm(`¿Borrar el pase de ${m.aName}?`)) await deleteMatch(t.id, m.id);
+            }}
+          >
+            ✕
+          </button>
+        )}
       </div>
     );
   }

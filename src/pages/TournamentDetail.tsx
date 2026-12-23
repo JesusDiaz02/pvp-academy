@@ -8,7 +8,8 @@ import {
   deleteTournament,
   register,
   setStatus,
-  standings,
+  normalizeMatches,
+  setByePlaceholder,
   startSwiss,
   STATUS_ES,
   useEntries,
@@ -27,6 +28,8 @@ import CopyCode from '../components/CopyCode';
 import Raffle from '../components/Raffle';
 import MatchRow from '../components/MatchRow';
 import SwissTournament from '../components/SwissTournament';
+import StandingsTable from '../components/StandingsTable';
+import { swissStandings } from '../lib/swiss';
 import { teamIssues, TEAM_MAX, TEAM_MIN } from '../lib/playrules';
 
 export default function TournamentDetail() {
@@ -71,8 +74,8 @@ export default function TournamentDetail() {
         t.status === 'inscripcion' && <SwissTournament t={t} players={players ?? []} matches={matches ?? []} entries={entries ?? []} uid={user?.uid} isAdmin={isAdmin} />
       ) : (
         <>
-          <Matches t={t} players={players ?? []} matches={matches ?? []} uid={user?.uid} isAdmin={isAdmin} />
-          {matches && matches.some((m) => m.winner) && <Standings players={players ?? []} matches={matches} />}
+          <Matches t={t} players={(players ?? []).filter((p) => p.uid !== t.byeUid)} matches={normalizeMatches(t, matches ?? [])} uid={user?.uid} isAdmin={isAdmin} />
+          {matches && matches.some((m) => m.winner) && <ManualStandings t={t} players={players ?? []} matches={matches} />}
         </>
       )}
       <Raffle t={t} players={players ?? []} isAdmin={isAdmin} />
@@ -291,6 +294,7 @@ function Participants({ t, db, players, entries, seeAll, isAdmin }: { t: Tournam
             <details key={p.uid} className="participant" open={false}>
               <summary>
                 <strong>{p.name}</strong>
+                {t.byeUid === p.uid && <span className="pill">relleno del pase</span>}
                 {e && seeAll && (
                   <span className="teamsprites inline">
                     {e.members.map((m, i) => {
@@ -316,6 +320,15 @@ function Participants({ t, db, players, entries, seeAll, isAdmin }: { t: Tournam
                 </>
               ) : (
                 <p className="muted small">Equipo oculto.</p>
+              )}
+              {isAdmin && t.format !== 'suizo' && (
+                <button
+                  className="btn ghost small"
+                  title="Si usaste a este participante de relleno para el pase, sus combates cuentan como pases y no sale en la tabla"
+                  onClick={() => setByePlaceholder(t.id, t.byeUid === p.uid ? null : p.uid)}
+                >
+                  {t.byeUid === p.uid ? 'Ya no es el relleno del pase' : 'Es el relleno del pase'}
+                </button>
               )}
               {isAdmin && (
                 <button
@@ -356,6 +369,9 @@ function Matches({ t, players, matches, uid, isAdmin }: { t: Tournament; players
   );
 }
 
+/** Valor del selector para un pase automático (el jugador gana la ronda sin rival). */
+const BYE = '__pase__';
+
 function AddMatch({ t, players, nextRound }: { t: Tournament; players: Player[]; nextRound: number }) {
   const [round, setRound] = useState(nextRound);
   const [a, setA] = useState('');
@@ -371,7 +387,8 @@ function AddMatch({ t, players, nextRound }: { t: Tournament; players: Player[];
         e.preventDefault();
         setBusy(true);
         try {
-          await addMatch(t.id, { round, a, b, aName: name(a), bName: name(b) });
+          if (b === BYE) await addMatch(t.id, { round, a, b: '', aName: name(a), bName: 'Pase', bye: true });
+          else await addMatch(t.id, { round, a, b, aName: name(a), bName: name(b) });
           setA('');
           setB('');
         } finally {
@@ -393,6 +410,7 @@ function AddMatch({ t, players, nextRound }: { t: Tournament; players: Player[];
       </select>
       <select value={b} onChange={(e) => setB(e.target.value)} required>
         <option value="">Jugador B…</option>
+        <option value={BYE}>🛋️ Pase automático (sin rival)</option>
         {sorted.map((p) => (
           <option key={p.uid} value={p.uid} disabled={p.uid === a}>
             {p.name}
@@ -406,38 +424,18 @@ function AddMatch({ t, players, nextRound }: { t: Tournament; players: Player[];
   );
 }
 
-function Standings({ players, matches }: { players: Player[]; matches: Match[] }) {
-  const rows = standings(players, matches);
-  const hasGames = rows.some((r) => r.gf || r.ga);
-  return (
-    <section className="card">
-      <h3>Tabla</h3>
-      <table className="mtable standings">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Jugador</th>
-            <th>G</th>
-            <th>P</th>
-            {hasGames && <th title="Juegos ganados-perdidos">Juegos</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.uid}>
-              <td>{i + 1}</td>
-              <td>{r.name}</td>
-              <td className="pos">{r.w}</td>
-              <td className="neg">{r.l}</td>
-              {hasGames && (
-                <td className="small">
-                  {r.gf}-{r.ga}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+/** Clasificación del torneo manual con los desempates del programa oficial (no por diferencia de juegos). */
+function ManualStandings({ t, players, matches }: { t: Tournament; players: Player[]; matches: Match[] }) {
+  const norm = normalizeMatches(t, matches);
+  const names: Record<string, string> = {};
+  for (const m of matches) {
+    names[m.a] = m.aName;
+    if (m.b) names[m.b] = m.bName;
+  }
+  const rows = swissStandings(
+    players.filter((p) => p.uid !== t.byeUid).map((p) => ({ uid: p.uid, name: p.name })),
+    norm.map((m) => ({ round: m.round, a: m.a, b: m.b, winner: m.winner, score: m.score, bye: m.bye })),
+    names,
   );
+  return <StandingsTable rows={rows} />;
 }

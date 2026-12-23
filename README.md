@@ -88,6 +88,8 @@ Al crear un torneo se elige el formato: **suizo + fase final** (por defecto) o *
 - **Fase final** (eliminación directa, el 1.º contra el último): 4-7 jugadores, ninguna; 8, la final; 9-16, Top 4; 17-226, Top 8.
 - El coach pulsa "Generar ronda N" cuando la anterior está completa; los jugadores reportan sus resultados y ven su rival y su código en "Tu combate".
 
+**Torneos manuales:** usan la misma clasificación oficial (desempates por % de victorias de los rivales, no por diferencia de juegos) y permiten registrar un **pase automático** sin inventar un participante. Si un torneo ya se jugó con un participante de relleno, se marca con "Es el relleno del pase": sus combates cuentan como pases para el rival y él sale de la tabla. El cálculo se comprobó contra el programa oficial con un torneo real (el mismo orden, puntos y porcentajes); en los desempates la ronda del pase se excluye por completo, tanto de las victorias como de las rondas jugadas.
+
 Las pruebas de la lógica (`npm run test:unit`) simulan miles de torneos y comprueban que nadie repite rival ni recibe dos pases.
 
 ## Exámenes y puntos
