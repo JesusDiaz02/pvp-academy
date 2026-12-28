@@ -11,17 +11,19 @@
     "sync-data": "node scripts/sync-data.mjs",
     "deploy": "npm run build && firebase deploy",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-pvp",
-    "test:e2e": "node tests/e2e/profile.mjs && node tests/e2e/tournament.mjs && node tests/e2e/raffle.mjs && node tests/e2e/exams.mjs && node tests/e2e/swiss.mjs && node tests/e2e/season.mjs && node tests/e2e/enrollment.mjs",
+    "test:e2e": "node tests/e2e/profile.mjs && node tests/e2e/tournament.mjs && node tests/e2e/raffle.mjs && node tests/e2e/exams.mjs && node tests/e2e/swiss.mjs && node tests/e2e/season.mjs && node tests/e2e/enrollment.mjs && node tests/e2e/passport.mjs",
     "test:unit": "node --test tests/unit/"
   },
   "dependencies": {
     "firebase": "^13.4.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

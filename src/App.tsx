@@ -24,6 +24,8 @@ import LigaReglas from './pages/LigaReglas';
 import LigaAdmin from './pages/LigaAdmin';
 import LigaSession from './pages/LigaSession';
 import LigaRetos from './pages/LigaRetos';
+import Pasaporte from './pages/Pasaporte';
+import PasaporteAdmin from './pages/PasaporteAdmin';
 
 const NAV = [
   { to: '/', label: 'Inicio', icon: '🏠' },
@@ -33,6 +35,7 @@ const NAV = [
   { to: '/equipos', label: 'Equipos', icon: '🛡️' },
   { to: '/torneos', label: 'Torneos', icon: '🏟️' },
   { to: '/liga', label: 'Liga', icon: '🏅' },
+  { to: '/pasaporte', label: 'Pasaporte', icon: '🛂' },
 ];
 
 export default function App() {
@@ -94,6 +97,9 @@ export default function App() {
           <Route path="/liga/admin" element={<RequireUser><LigaAdmin /></RequireUser>} />
           <Route path="/liga/sesion/nueva" element={<RequireUser><LigaSession /></RequireUser>} />
           <Route path="/liga/sesion/:sid" element={<RequireUser><LigaSession /></RequireUser>} />
+          <Route path="/pasaporte" element={<RequireUser><Pasaporte /></RequireUser>} />
+          <Route path="/pasaporte/sello/:eid" element={<RequireUser><Pasaporte /></RequireUser>} />
+          <Route path="/pasaporte/admin" element={<RequireUser><PasaporteAdmin /></RequireUser>} />
           <Route path="/examenes" element={<RequireUser><Exams /></RequireUser>} />
           <Route path="/examenes/nuevo" element={<RequireUser><ExamEditor /></RequireUser>} />
           <Route path="/examenes/:eid" element={<RequireUser><ExamView /></RequireUser>} />

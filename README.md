@@ -109,3 +109,12 @@ El coach crea exámenes (`/examenes`) con preguntas de opción múltiple, verdad
   - **Coaches** (documento `admins/{uid}`): ven a todos los usuarios, comentan, editan y borran cualquier equipo.
   - **El comentario del coach** (`coachNotes`) solo lo escribe un coach; el dueño del equipo no puede tocarlo.
 - Los métodos de login se declaran en `firebase.json` (`auth.providers`) y se aplican con `firebase deploy --only auth`.
+
+## Pasaporte Digital (`/pasaporte`)
+
+Credencial de entrenador de la comunidad con sellos de asistencia. Abierto a todos **solo por solicitud**: el usuario pide unirse (acepta el tratamiento de datos) y el coach aprueba en `/pasaporte/admin`.
+
+- **Sellos:** el organizador crea un encuentro y su pantalla muestra un QR + código de 6 caracteres que cambia cada 30 s (vale 75 s). El miembro lo escanea o lo escribe; las reglas de Firestore verifican código, vencimiento, encuentro abierto y membresía activa. El personal también puede sellar o quitar a mano.
+- **Álbum mensual y rachas** (lógica pura en `src/lib/passport.ts`), credencial con QR del código de entrenador.
+- Datos privados: solo el miembro y el personal ven sus datos. Pendiente para fases siguientes: tienda de merch, votaciones, evidencias con imagen, medallas secretas.
+- Pruebas: `tests/unit/passport.test.mjs` y `tests/e2e/passport.mjs`.

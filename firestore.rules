@@ -230,6 +230,52 @@ service cloud.firestore {
       }
     }
 
+    // Pasaporte Digital GoBaqSquad. Ver src/lib/passportData.ts.
+    //  - Abierto a la comunidad solo por solicitud: el usuario pide unirse y el administrador aprueba.
+    //  - Los sellos solo se crean con el código temporal vigente del encuentro (o a mano por el personal).
+    function isMember() {
+      return signedIn() && exists(/databases/$(database)/documents/passportMembers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/passportMembers/$(request.auth.uid)).data.status == 'activo';
+    }
+    match /passportMembers/{uid} {
+      function ownKeys() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt', 'requestedAt', 'acceptedPrivacy', 'consentVersion', 'withdrawnAt', 'name', 'team', 'companion']);
+      }
+      allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == uid && request.resource.data.status == 'pendiente'
+        && request.resource.data.acceptedPrivacy == true
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'status', 'requestedAt', 'acceptedPrivacy', 'consentVersion', 'updatedAt']));
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid && ownKeys()
+        && (request.resource.data.status == resource.data.status
+            || (resource.data.status in ['activo', 'pendiente'] && request.resource.data.status == 'retirado')
+            || (resource.data.status in ['retirado', 'rechazada'] && request.resource.data.status == 'pendiente'
+                && request.resource.data.acceptedPrivacy == true)));
+      allow delete: if isAdmin();
+    }
+    match /passportEvents/{eid} {
+      allow read: if signedIn();
+      allow create, update, delete: if isStaff();
+      match /codes/{c} {
+        allow read, write: if isStaff();
+      }
+    }
+    match /passportStamps/{sid} {
+      allow read: if isStaff() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if (isStaff() && request.resource.data.via == 'manual'
+          && sid == request.resource.data.eventId + '_' + request.resource.data.uid)
+        || (isMember() && request.resource.data.uid == request.auth.uid
+          && sid == request.resource.data.eventId + '_' + request.auth.uid
+          && request.resource.data.via == 'codigo'
+          && request.resource.data.keys().hasOnly(['uid', 'eventId', 'name', 'at', 'via', 'code'])
+          && get(/databases/$(database)/documents/passportEvents/$(request.resource.data.eventId)).data.status == 'abierto'
+          && get(/databases/$(database)/documents/passportEvents/$(request.resource.data.eventId)/codes/current).data.code == request.resource.data.code
+          && get(/databases/$(database)/documents/passportEvents/$(request.resource.data.eventId)/codes/current).data.expiresAt > request.time.toMillis());
+      allow update: if false;
+      allow delete: if isStaff();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
