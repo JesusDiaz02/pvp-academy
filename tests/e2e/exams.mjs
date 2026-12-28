@@ -80,7 +80,8 @@ const pb = await openAs(browser, B, errs);
 const px = await openAs(browser, X, errs);
 let examUrl;
 
-await step('el menú tiene "Exámenes" y entra', async () => {
+await step('Inicio de PvP tiene "Exámenes" y entra', async () => {
+  await pc.goto(APP + '/pvp');
   await pc.getByRole('link', { name: /Exámenes/ }).first().click();
   await pc.getByRole('heading', { name: 'Exámenes' }).waitFor({ timeout: 8000 });
   await pc.screenshot({ path: 'tests/e2e/shots/exams-nav.png' });

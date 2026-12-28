@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db, firebaseEnabled } from './firebase';
+import type { AccessDoc, AccessStatus } from './access';
 import { codeDigits, OWNER_UID, saveProfile, saveTrainerInfo, type Profile } from './roles';
 
 /** name = nickname de Pokémon GO si ya lo puso; si no, el nombre de la cuenta. */
@@ -28,6 +29,10 @@ type AuthCtx = {
   isOwner: boolean;
   /** Le falta el nickname o el código de entrenador: hay que pedírselos antes de usar la app. */
   needsProfile: boolean;
+  /** Puede usar la app: personal, o cuenta aprobada por el coach (pre-registro). */
+  approved: boolean;
+  /** Estado de su solicitud de acceso (null = todavía no la ha enviado). */
+  access: AccessDoc | null;
   profile: Profile | null;
   loginGoogle: () => Promise<void>;
   loginEmail: (email: string, pass: string) => Promise<void>;
@@ -49,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [teacherReady, setTeacherReady] = useState(false);
   /** undefined = cargando; null = todavía no tiene documento de perfil. */
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  const [access, setAccess] = useState<AccessDoc | null | undefined>(undefined);
   const [registering, setRegistering] = useState(false);
   /** Nickname recién registrado, para mostrarlo antes de que llegue el perfil de Firestore. */
   const [pendingNick, setPendingNick] = useState<string>();
@@ -74,6 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAdminReady(false);
     setTeacherReady(false);
     setProfile(undefined);
+    setAccess(undefined);
+    const offAccess = onSnapshot(
+      doc(db, 'access', account.uid),
+      (d) => setAccess(d.exists() ? (d.data() as AccessDoc) : null),
+      () => setAccess(null),
+    );
     const offAdmin = onSnapshot(
       doc(db, 'admins', account.uid),
       (d) => {
@@ -102,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       () => setProfile(null),
     );
     return () => {
+      offAccess();
       offAdmin();
       offTeacher();
       offProfile();
@@ -111,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const user: AppUser | null = !firebaseEnabled
     ? LOCAL_USER
     : account && { ...account, name: profile?.nickname || pendingNick || account.name, trainerCode: profile?.trainerCode };
-  const loading = firebaseEnabled && (!authReady || (!!account && (!adminReady || !teacherReady || profile === undefined)));
+  const loading = firebaseEnabled && (!authReady || (!!account && (!adminReady || !teacherReady || profile === undefined || access === undefined)));
   const needsProfile = firebaseEnabled && !!account && !loading && !registering && !(profile?.nickname && profile?.trainerCode);
 
   const value: AuthCtx = {
@@ -122,6 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isStaff: isAdmin || isTeacher,
     isOwner: firebaseEnabled ? account?.uid === OWNER_UID : true,
     needsProfile,
+    approved: !firebaseEnabled || isAdmin || isTeacher || (access?.status as AccessStatus | undefined) === 'aprobado',
+    access: access ?? null,
     profile: profile ?? null,
     loginGoogle: async () => {
       if (auth) await signInWithPopup(auth, new GoogleAuthProvider());

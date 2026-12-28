@@ -23,10 +23,12 @@ export async function resetEmulators() {
 }
 
 /** Crea un usuario (con uid fijo) y devuelve su token. */
-export async function mkUser(name, localId) {
+export async function mkUser(name, localId, { approved = true } = {}) {
   const email = `${name.toLowerCase()}@test.com`;
   await fetch(`${AU}/projects/${P}/accounts`, { method: 'POST', headers: H('owner'), body: JSON.stringify({ localId, email, password: PASS, displayName: name }) });
   const s = await (await fetch(`${AU}/accounts:signInWithPassword?key=x`, { method: 'POST', headers: J, body: JSON.stringify({ email, password: PASS, returnSecureToken: true }) })).json();
+  // Las cuentas de prueba entran ya aprobadas (pre-registro), salvo que se pida lo contrario.
+  if (approved) await put('owner', 'access/' + s.localId, { uid: s.localId, name, status: 'aprobado', requestedAt: 1 });
   return { name, email, uid: s.localId, tok: s.idToken };
 }
 

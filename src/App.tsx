@@ -1,7 +1,9 @@
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './lib/auth';
 import { firebaseEnabled } from './lib/firebase';
 import Home from './pages/Home';
+import Hub from './pages/Hub';
+import AccessGate from './pages/AccessGate';
 import Rankings from './pages/Rankings';
 import Pokedex from './pages/Pokedex';
 import PokemonDetail from './pages/PokemonDetail';
@@ -28,18 +30,24 @@ import Pasaporte from './pages/Pasaporte';
 import PasaporteAdmin from './pages/PasaporteAdmin';
 
 const NAV = [
-  { to: '/', label: 'Inicio', icon: '🏠' },
+  { to: '/pvp', label: 'Inicio', icon: '🏠' },
   { to: '/rankings', label: 'Rankings', icon: '🏆' },
   { to: '/pokedex', label: 'Pokédex', icon: '📖' },
   { to: '/ivs', label: 'IVs', icon: '🧮' },
   { to: '/equipos', label: 'Equipos', icon: '🛡️' },
   { to: '/torneos', label: 'Torneos', icon: '🏟️' },
   { to: '/liga', label: 'Liga', icon: '🏅' },
-  { to: '/pasaporte', label: 'Pasaporte', icon: '🛂' },
+];
+const PASSPORT_NAV = [
+  { to: '/pasaporte', label: 'Mi pasaporte', icon: '🛂' },
+  { to: '/pasaporte/admin', label: 'Organizar', icon: '🛠️', staff: true },
 ];
 
 export default function App() {
-  const { user, logout, isAdmin, needsProfile } = useAuth();
+  const { user, logout, isAdmin, isStaff, needsProfile, approved } = useAuth();
+  const { pathname } = useLocation();
+  const section = pathname === '/' || pathname === '/login' ? 'hub' : pathname.startsWith('/pasaporte') ? 'pasaporte' : 'pvp';
+  const gated = firebaseEnabled && !!user && !needsProfile && !approved;
   return (
     <div className="app">
       <header className="topbar">
@@ -48,6 +56,11 @@ export default function App() {
           PvP Academy
         </NavLink>
         <div className="topbar-user">
+          {section !== 'hub' && !gated && (
+            <NavLink to="/" className="pill" title="Cambiar de sección">
+              {section === 'pvp' ? '⚔️ PvP' : '🛂 Pasaporte'} ⇄
+            </NavLink>
+          )}
           {!firebaseEnabled && <span className="pill warn" title="Sin .env de Firebase: los equipos se guardan en este navegador">modo local</span>}
           {firebaseEnabled && user && (
             <>
@@ -75,9 +88,12 @@ export default function App() {
       <main className="content">
         {needsProfile ? (
           <Profile first />
+        ) : gated ? (
+          <AccessGate />
         ) : (
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Hub />} />
+          <Route path="/pvp" element={<Home />} />
           <Route path="/rankings" element={<Rankings />} />
           <Route path="/rankings/:leagueId" element={<Rankings />} />
           <Route path="/pokedex" element={<Pokedex />} />
@@ -112,14 +128,16 @@ export default function App() {
         )}
       </main>
 
+      {section !== 'hub' && !gated && (
       <nav className="bottomnav">
-        {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'}>
+        {(section === 'pasaporte' ? PASSPORT_NAV.filter((n) => !n.staff || isStaff) : NAV).map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.to === '/pvp' || n.to === '/pasaporte'}>
             <span className="nav-icon">{n.icon}</span>
             <span>{n.label}</span>
           </NavLink>
         ))}
       </nav>
+      )}
     </div>
   );
 }

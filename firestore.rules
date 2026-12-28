@@ -16,6 +16,14 @@ service cloud.firestore {
     }
     // Personal: administrador (coach) o docente.
     function isStaff() { return isAdmin() || isTeacher(); }
+    // Acceso a la app: cada cuenta nueva pide acceso (access/{uid}) y el coach la aprueba. Quien no está aprobado
+    // solo puede crear su perfil y su solicitud. El personal (coach y docentes) siempre tiene acceso.
+    function approved() {
+      return signedIn() && (
+        (exists(/databases/$(database)/documents/access/$(request.auth.uid))
+          && get(/databases/$(database)/documents/access/$(request.auth.uid)).data.status == 'aprobado')
+        || isStaff());
+    }
     function coachFields() { return ['coachNotes', 'coachName', 'coachAt']; }
 
     match /admins/{uid} {
@@ -46,20 +54,32 @@ service cloud.firestore {
       allow write: if signedIn() && request.auth.uid == uid && validTrainer(request.resource.data);
     }
 
+    match /access/{uid} {
+      allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
+      // La persona solo puede dejar la solicitud en "pendiente" (nueva o tras un rechazo).
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid
+        && request.resource.data.status == 'pendiente'
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'status', 'requestedAt']));
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && resource.data.status == 'rechazado'
+        && request.resource.data.status == 'pendiente'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'requestedAt']));
+      allow delete: if isAdmin();
+    }
+
     // Equipos: cada alumno ve solo los suyos; los coaches ven todos.
     // (Los equipos de otros alumnos solo se ven como copia inscrita en un torneo iniciado.)
     // El dueño crea, edita y borra los suyos, pero no toca el comentario del coach.
     // El coach puede editar, comentar y borrar cualquiera, sin cambiar de dueño.
     match /teams/{teamId} {
-      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
-      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
+      allow read: if approved() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if approved() && request.resource.data.ownerId == request.auth.uid
                     && !request.resource.data.keys().hasAny(coachFields());
-      allow update: if signedIn() && request.resource.data.ownerId == resource.data.ownerId && (
+      allow update: if approved() && request.resource.data.ownerId == resource.data.ownerId && (
                       isAdmin() ||
                       (resource.data.ownerId == request.auth.uid
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(coachFields()))
                     );
-      allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow delete: if approved() && (resource.data.ownerId == request.auth.uid || isAdmin());
     }
 
     // Torneos: los crea y maneja un coach. Ver src/lib/tournaments.ts.
@@ -68,40 +88,40 @@ service cloud.firestore {
       function isOpen() { return tour().status == 'inscripcion'; }
       function isPlayer() { return exists(/databases/$(database)/documents/tournaments/$(tid)/players/$(request.auth.uid)); }
 
-      allow read: if signedIn();
+      allow read: if approved();
       allow create: if isAdmin() && request.resource.data.status == 'inscripcion';
       allow update: if isAdmin() && request.resource.data.status in ['inscripcion', 'en_curso', 'terminado'];
       allow delete: if isAdmin();
 
       // Quién está inscrito (solo nombre): lo ve todo el grupo.
       match /players/{uid} {
-        allow read: if signedIn();
-        allow create, update: if signedIn() && request.auth.uid == uid && isOpen() && request.resource.data.uid == uid;
-        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid && isOpen());
+        allow read: if approved();
+        allow create, update: if approved() && request.auth.uid == uid && isOpen() && request.resource.data.uid == uid;
+        allow delete: if isAdmin() || (approved() && request.auth.uid == uid && isOpen());
       }
 
       // Equipo inscrito (3 a 6 Pokémon, como en Play! Pokémon): tu propio equipo siempre; el de los demás solo si eres
       // participante y el torneo ya empezó (o si eres coach).
       match /entries/{uid} {
-        allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || (!isOpen() && isPlayer()));
-        allow create, update: if signedIn() && request.auth.uid == uid && isOpen()
+        allow read: if approved() && (request.auth.uid == uid || isAdmin() || (!isOpen() && isPlayer()));
+        allow create, update: if approved() && request.auth.uid == uid && isOpen()
                               && request.resource.data.uid == uid
                               && (!('trainerCode' in request.resource.data) || request.resource.data.trainerCode.matches('^[0-9]{12}$'))
                               && request.resource.data.leagueId == tour().leagueId
                               && request.resource.data.members.size() >= 3
                               && request.resource.data.members.size() <= 6;
-        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid && isOpen());
+        allow delete: if isAdmin() || (approved() && request.auth.uid == uid && isOpen());
       }
 
       // Combates: los arma el coach; cualquiera de los dos jugadores reporta el
       // ganador mientras el torneo está en curso; el coach puede corregir.
       match /matches/{mid} {
-        allow read: if signedIn();
+        allow read: if approved();
         allow create, delete: if isAdmin();
         allow update: if isAdmin() || (
           // Como en Play! Pokémon, un resultado registrado es definitivo: el jugador solo
           // reporta si todavía no hay ganador; corregir es cosa del coach.
-          signedIn() && tour().status == 'en_curso'
+          approved() && tour().status == 'en_curso'
           && resource.data.winner == null && request.resource.data.winner != null
           && request.auth.uid in [resource.data.a, resource.data.b]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['winner', 'score', 'reportedBy', 'reportedAt'])
@@ -113,13 +133,13 @@ service cloud.firestore {
 
     // Periodos (temporadas) de exámenes y su tabla de puntos. Ver src/lib/exams.ts.
     match /periods/{pid} {
-      allow read: if signedIn();
+      allow read: if approved();
       allow write: if isStaff();
 
       // Puntos por alumno (solo exámenes cerrados): el coach ve todos; cada alumno el suyo;
       // todos, si el coach publicó la tabla del periodo.
       match /standings/{uid} {
-        allow read: if signedIn() && (isStaff() || request.auth.uid == uid
+        allow read: if approved() && (isStaff() || request.auth.uid == uid
                     || get(/databases/$(database)/documents/periods/$(pid)).data.publicTable == true);
         allow write: if isStaff();
       }
@@ -130,19 +150,19 @@ service cloud.firestore {
     match /exams/{eid} {
       function exam() { return get(/databases/$(database)/documents/exams/$(eid)).data; }
 
-      allow read: if signedIn() && (isStaff() || resource.data.status in ['abierto', 'cerrado']);
+      allow read: if approved() && (isStaff() || resource.data.status in ['abierto', 'cerrado']);
       allow write: if isStaff();
 
       // Respuestas correctas: coaches siempre; alumnos solo cuando el examen está cerrado y el coach lo permitió.
       match /private/{doc} {
-        allow read: if isStaff() || (signedIn() && exam().status == 'cerrado' && exam().reveal == true);
+        allow read: if isStaff() || (approved() && exam().status == 'cerrado' && exam().reveal == true);
         allow write: if isStaff();
       }
 
       // Lo que respondió el alumno: una sola entrega, mientras el examen está abierto. Nadie la edita.
       match /attempts/{uid} {
-        allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
-        allow create: if signedIn() && request.auth.uid == uid && exam().status == 'abierto'
+        allow read: if isStaff() || (approved() && request.auth.uid == uid);
+        allow create: if approved() && request.auth.uid == uid && exam().status == 'abierto'
                       && request.resource.data.uid == uid
                       && request.resource.data.keys().hasOnly(['uid', 'name', 'answers', 'submittedAt']);
         allow delete: if isStaff();
@@ -150,7 +170,7 @@ service cloud.firestore {
 
       // Calificación: la escribe un coach; el alumno ve la suya cuando el examen se cierra.
       match /grades/{uid} {
-        allow read: if isStaff() || (signedIn() && request.auth.uid == uid && exam().status == 'cerrado');
+        allow read: if isStaff() || (approved() && request.auth.uid == uid && exam().status == 'cerrado');
         allow write: if isStaff();
       }
     }
@@ -160,7 +180,7 @@ service cloud.firestore {
     //  - Los jugadores leen la clasificación publicada y su propio progreso; nunca las sesiones en bruto.
     //  - El historial de cambios y los ajustes manuales solo se agregan: nadie los edita ni los borra.
     match /seasons/{sid} {
-      allow read: if signedIn();
+      allow read: if approved();
       allow write: if isAdmin();
 
       // Inscripción de cada usuario a la temporada (un documento por usuario). Reutiliza la cuenta existente.
@@ -172,13 +192,13 @@ service cloud.firestore {
           return request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'updatedAt', 'requestedAt', 'requestedDate', 'acceptedRules', 'acceptedAt', 'rulesVersion', 'withdrawnAt', 'name']);
         }
-        allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
-        allow create: if isAdmin() || (signedIn() && request.auth.uid == uid
+        allow read: if isStaff() || (approved() && request.auth.uid == uid);
+        allow create: if isAdmin() || (approved() && request.auth.uid == uid
           && request.resource.data.uid == uid
           && request.resource.data.status == 'pendiente'
           && request.resource.data.acceptedRules == true
           && request.resource.data.keys().hasOnly(['uid', 'seasonId', 'name', 'status', 'requestedAt', 'requestedDate', 'enrolledDate', 'acceptedRules', 'acceptedAt', 'rulesVersion', 'updatedAt']));
-        allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+        allow update: if isAdmin() || (approved() && request.auth.uid == uid
           && request.resource.data.uid == uid && ownFields()
           && ((resource.data.status in ['inscrito', 'pendiente'] && request.resource.data.status == 'retirado')
               || (resource.data.status in ['retirado', 'rechazada'] && request.resource.data.status == 'pendiente'
@@ -208,24 +228,24 @@ service cloud.firestore {
         allow read: if isStaff();
         // El personal deja constancia de lo que cambia; el jugador solo de sus propios movimientos de inscripción.
         allow create: if (isStaff() && request.resource.data.by == request.auth.uid)
-          || (signedIn() && request.resource.data.by == request.auth.uid && request.resource.data.playerUid == request.auth.uid
+          || (approved() && request.resource.data.by == request.auth.uid && request.resource.data.playerUid == request.auth.uid
               && request.resource.data.action in ['inscripción: solicitud', 'inscripción: retiro']);
         allow update, delete: if false;
       }
 
       // Clasificación publicada (la ven todos) y progreso de cada jugador (solo él y el personal).
       match /standings/{doc} {
-        allow read: if signedIn();
+        allow read: if approved();
         allow write: if isAdmin();
       }
       match /progress/{uid} {
-        allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
+        allow read: if isStaff() || (approved() && request.auth.uid == uid);
         allow write: if isAdmin();
       }
 
       // Retos especiales (prueba piloto, sin puntos).
       match /challenges/{id} {
-        allow read: if signedIn();
+        allow read: if approved();
         allow write: if isAdmin();
       }
     }
@@ -234,7 +254,7 @@ service cloud.firestore {
     //  - Abierto a la comunidad solo por solicitud: el usuario pide unirse y el administrador aprueba.
     //  - Los sellos solo se crean con el código temporal vigente del encuentro (o a mano por el personal).
     function isMember() {
-      return signedIn() && exists(/databases/$(database)/documents/passportMembers/$(request.auth.uid))
+      return approved() && exists(/databases/$(database)/documents/passportMembers/$(request.auth.uid))
         && get(/databases/$(database)/documents/passportMembers/$(request.auth.uid)).data.status == 'activo';
     }
     match /passportMembers/{uid} {
@@ -242,12 +262,12 @@ service cloud.firestore {
         return request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'updatedAt', 'requestedAt', 'acceptedPrivacy', 'consentVersion', 'withdrawnAt', 'name', 'team', 'companion']);
       }
-      allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
-      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid
+      allow read: if isStaff() || (approved() && request.auth.uid == uid);
+      allow create: if isAdmin() || (approved() && request.auth.uid == uid
         && request.resource.data.uid == uid && request.resource.data.status == 'pendiente'
         && request.resource.data.acceptedPrivacy == true
         && request.resource.data.keys().hasOnly(['uid', 'name', 'status', 'requestedAt', 'acceptedPrivacy', 'consentVersion', 'updatedAt']));
-      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid && ownKeys()
+      allow update: if isAdmin() || (approved() && request.auth.uid == uid && request.resource.data.uid == uid && ownKeys()
         && (request.resource.data.status == resource.data.status
             || (resource.data.status in ['activo', 'pendiente'] && request.resource.data.status == 'retirado')
             || (resource.data.status in ['retirado', 'rechazada'] && request.resource.data.status == 'pendiente'
@@ -255,14 +275,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     match /passportEvents/{eid} {
-      allow read: if signedIn();
+      allow read: if approved();
       allow create, update, delete: if isStaff();
       match /codes/{c} {
         allow read, write: if isStaff();
       }
     }
     match /passportStamps/{sid} {
-      allow read: if isStaff() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isStaff() || (approved() && resource.data.uid == request.auth.uid);
       allow create: if (isStaff() && request.resource.data.via == 'manual'
           && sid == request.resource.data.eventId + '_' + request.resource.data.uid)
         || (isMember() && request.resource.data.uid == request.auth.uid

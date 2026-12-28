@@ -5,10 +5,12 @@ import { firebaseEnabled } from '../lib/firebase';
 import { OWNER_UID, setCoach, setTeacher, useCoaches, useProfiles, useTeachers, type Profile } from '../lib/roles';
 import { useAllTeams } from '../lib/teams';
 import { Loading } from '../components/ui';
+import { ACCESS_ES, approveExisting, decideAccess, useAccessRequests } from '../lib/access';
 import CopyCode from '../components/CopyCode';
 
 export default function CoachPanel() {
-  const { isAdmin, isOwner } = useAuth();
+  const { isAdmin, isOwner, user: me } = useAuth();
+  const { data: requests } = useAccessRequests(isAdmin);
   const { items: profiles, error } = useProfiles();
   const { items: coaches } = useCoaches();
   const { items: teachers } = useTeachers();
@@ -65,6 +67,25 @@ export default function CoachPanel() {
         Los usuarios aparecen aquí después de iniciar sesión por primera vez.
       </p>
       {msg && <p className="error small">{msg}</p>}
+      <section className="card stack-sm" data-testid="access-requests">
+        <strong>Solicitudes de acceso</strong>
+        {requests?.filter((r) => r.status === 'pendiente').map((r) => (
+          <div key={r.uid} className="row-between" data-testid="access-request">
+            <span>{r.name}<br /><span className="muted small">{r.email} · {new Date(r.requestedAt).toLocaleDateString('es')}</span></span>
+            <span className="row-between" style={{ gap: '.4rem' }}>
+              <button className="btn small" onClick={() => me && decideAccess(r, 'aprobado', me)}>Aprobar</button>
+              <button className="btn ghost small" onClick={() => me && decideAccess(r, 'rechazado', me)}>Rechazar</button>
+            </span>
+          </div>
+        ))}
+        {!requests?.some((r) => r.status === 'pendiente') && <span className="muted small">No hay solicitudes pendientes.</span>}
+        <details className="small">
+          <summary>Cuentas ya registradas</summary>
+          <p className="muted">Las cuentas que ya existían antes del pre-registro no tienen solicitud. Este botón las aprueba a todas de una vez.</p>
+          <button className="btn ghost small" onClick={async () => me && confirm('¿Aprobar a todos los usuarios que ya están registrados?') && setMsg(`Aprobados: ${await approveExisting(me)}.`)}>Aprobar a los usuarios actuales</button>
+          <ul>{requests?.filter((r) => r.status !== 'pendiente').map((r) => <li key={r.uid}>{r.name}: {ACCESS_ES[r.status]} {r.status === 'rechazado' && <button className="btn ghost small" onClick={() => me && decideAccess(r, 'aprobado', me)}>Aprobar</button>}{r.status === 'aprobado' && <button className="btn ghost small" onClick={() => me && decideAccess(r, 'rechazado', me)}>Bloquear</button>}</li>)}</ul>
+        </details>
+      </section>
       <div className="stack-sm">
         {list.map((p) => {
           const n = teamCount(p.uid);

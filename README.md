@@ -118,3 +118,8 @@ Credencial de entrenador de la comunidad con sellos de asistencia. Abierto a tod
 - **Álbum mensual y rachas** (lógica pura en `src/lib/passport.ts`), credencial con QR del código de entrenador.
 - Datos privados: solo el miembro y el personal ven sus datos. Pendiente para fases siguientes: tienda de merch, votaciones, evidencias con imagen, medallas secretas.
 - Pruebas: `tests/unit/passport.test.mjs` y `tests/e2e/passport.mjs`.
+
+## Pre-registro y secciones
+
+- **Pre-registro:** una cuenta nueva queda "pendiente" (`access/{uid}`) y solo ve una pantalla de espera. El coach la aprueba o rechaza en `/coach`. Las reglas de Firestore bloquean todos los datos a quien no esté aprobado (el personal siempre entra). Para las cuentas que ya existían, el panel del coach tiene "Aprobar a los usuarios actuales".
+- **Secciones:** `/` es el menú de entrada (PvP o Pasaporte). PvP vive en `/pvp` y sus páginas; el Pasaporte en `/pasaporte`, cada uno con su propio menú inferior.

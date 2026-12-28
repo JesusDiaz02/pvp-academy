@@ -48,6 +48,7 @@ export default function Login() {
         </button>
       </form>
       {err && <p className="error small">{err}</p>}
+      {mode === 'register' && <p className="muted small">Las cuentas nuevas son un pre-registro: el coach debe aprobarlas antes de que puedas usar la app.</p>}
       <button className="btn ghost small" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
         {mode === 'login' ? '¿No tienes cuenta? Regístrate' : '¿Ya tienes cuenta? Entra'}
       </button>

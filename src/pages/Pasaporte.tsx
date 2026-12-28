@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { albumByMonth, MEMBER_STATUS_ES, monthLabel, normalizeCode, streaks, TEAMS, type Team } from '../lib/passport';
 import { requestMembership, saveMemberProfile, stampWithCode, useMyMember, useMyStamps, usePassportEvents, withdrawMembership, type EventDoc, type MemberDoc } from '../lib/passportData';
@@ -10,7 +10,7 @@ import QrImg from '../components/QrImg';
 const msgOf = (e: unknown) => (e instanceof Error && /permission|insufficient/i.test(e.message) ? 'El código no es válido o ya venció. Pídele al organizador el que se muestra ahora.' : 'No se pudo completar. Inténtalo de nuevo.');
 
 export default function Pasaporte() {
-  const { user, isStaff } = useAuth();
+  const { user } = useAuth();
   const { eid } = useParams();
   const [sp] = useSearchParams();
   const { data: member, error } = useMyMember(user?.uid);
@@ -24,7 +24,7 @@ export default function Pasaporte() {
     <div className="stack">
       <div className="row-between">
         <h1 style={{ margin: 0 }}>🛂 Pasaporte</h1>
-        {isStaff && <Link to="/pasaporte/admin" className="small">Administrar →</Link>}
+
       </div>
       {member?.status !== 'activo' ? (
         <JoinCard uid={user.uid} name={user.name} member={member ?? undefined} />
