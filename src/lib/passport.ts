@@ -150,3 +150,88 @@ export function pendingDeliveries(
 
 /** CSV con comillas para Excel. */
 export const toCsv = (rows: (string | number)[][]) => rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+
+// ---------------------------------------------------------------- misión del mes, tickets, postales y sorteos
+export type Mission = { month: string; eventIds: string[]; goal: number; prize?: string };
+export type StampLite = { uid: string; eventId: string; complete?: boolean };
+export type DeliveryLite = { uid: string; kind: string; milestone?: number; month?: string; eventId?: string; drawId?: string };
+
+const doneSet = (stamps: StampLite[], uid: string) => new Set(stamps.filter((s) => s.uid === uid && isComplete(s)).map((s) => s.eventId));
+
+/** Avance de la Misión del mes: cuántos de los eventos válidos asistió (completos). */
+export function missionProgress(m: Mission | undefined, done: Set<string>) {
+  const total = m?.eventIds.length ?? 0;
+  const got = m ? m.eventIds.filter((id) => done.has(id)).length : 0;
+  return { got, total, complete: total > 0 && got === total };
+}
+
+/** Asistencias completas del entrenador dentro de un mes (para la meta mensual del premio). */
+export function monthCount(events: EventLite[], done: Set<string>, month: string) {
+  return events.filter((e) => monthKey(e.date) === month && done.has(e.id)).length;
+}
+export const qualifiesForPrize = (count: number, goal: number) => count >= goal;
+
+/** Ticket del Mes por entregar: quien completó la misión de un mes y aún no lo recibió. */
+export function ticketsOwed(missions: Mission[], members: { uid: string; name: string }[], stamps: StampLite[], delivered: DeliveryLite[]) {
+  const out: { uid: string; name: string; month: string }[] = [];
+  for (const m of missions) {
+    if (!m.eventIds.length) continue;
+    for (const p of members) {
+      if (missionProgress(m, doneSet(stamps, p.uid)).complete && !delivered.some((d) => d.uid === p.uid && d.kind === 'ticket' && d.month === m.month)) out.push({ uid: p.uid, name: p.name, month: m.month });
+    }
+  }
+  return out.sort((a, b) => a.month.localeCompare(b.month) || a.name.localeCompare(b.name));
+}
+
+/** Postal de un gran evento: la debe quien asistió (completo) y todavía no la recibió. */
+export function postalsOwed(events: (EventLite & { postal?: boolean })[], members: { uid: string; name: string }[], stamps: StampLite[], delivered: DeliveryLite[]) {
+  const out: { uid: string; name: string; eventId: string; title: string }[] = [];
+  for (const e of events.filter((x) => x.postal)) {
+    for (const p of members) {
+      if (stamps.some((s) => s.uid === p.uid && s.eventId === e.id && isComplete(s)) && !delivered.some((d) => d.uid === p.uid && d.kind === 'postal' && d.eventId === e.id)) out.push({ uid: p.uid, name: p.name, eventId: e.id, title: e.title });
+    }
+  }
+  return out;
+}
+
+/** Ticket de torneo PvP: lo debe quien asistió (completo) a un evento de tipo torneo y aún no lo recibió. */
+export function tournamentTicketsOwed(events: EventLite[], members: { uid: string; name: string }[], stamps: StampLite[], delivered: DeliveryLite[]) {
+  const out: { uid: string; name: string; eventId: string; title: string }[] = [];
+  for (const e of events.filter((x) => x.kind === 'torneo')) {
+    for (const p of members) {
+      if (stamps.some((s) => s.uid === p.uid && s.eventId === e.id && isComplete(s)) && !delivered.some((d) => d.uid === p.uid && d.kind === 'tpvp' && d.eventId === e.id)) out.push({ uid: p.uid, name: p.name, eventId: e.id, title: e.title });
+    }
+  }
+  return out;
+}
+
+/** Boletos del año: cada asistencia completa vale uno. */
+export const ticketsOfYear = (events: EventLite[], done: Set<string>, year: string) => events.filter((e) => e.date.startsWith(year) && done.has(e.id)).length;
+
+/**
+ * Sorteo entre calificados. Si hay al menos tantos premios como calificados, ganan todos.
+ * Si no, se sortean `n` premios sin repetir, con probabilidad proporcional a los boletos (mínimo 1 por calificado).
+ */
+export function drawWinners<T extends { uid: string; tickets: number }>(qualified: T[], n: number, rand: () => number = Math.random): T[] {
+  if (n >= qualified.length) return [...qualified];
+  const pool = qualified.map((q) => ({ q, w: Math.max(1, q.tickets) }));
+  const out: T[] = [];
+  while (out.length < n && pool.length) {
+    let r = rand() * pool.reduce((a, p) => a + p.w, 0);
+    let i = 0;
+    for (; i < pool.length - 1; i++) {
+      r -= pool[i].w;
+      if (r < 0) break;
+    }
+    out.push(pool[i].q);
+    pool.splice(i, 1);
+  }
+  return out;
+}
+/** Número aleatorio criptográfico en [0, 1). */
+export const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
+export const MILESTONE_LABEL: Record<number, string> = { 20: 'Postal o póster', 30: 'Llavero o medalla 3D', 40: 'Gorra estampada' };
+export const milestoneLabel = (n: number, passportAt: number) => (n === passportAt ? 'Pasaporte físico + stickers' : (MILESTONE_LABEL[n] ?? 'Premio de hito'));
+/** "Sáb 9" a partir de AAAA-MM-DD. */
+export const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('es', { weekday: 'short', day: 'numeric' }).replace('.', '').replace(/^./, (c) => c.toUpperCase());

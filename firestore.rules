@@ -257,7 +257,7 @@ service cloud.firestore {
     match /passportMembers/{uid} {
       function ownKeys() {
         return request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'updatedAt', 'requestedAt', 'acceptedPrivacy', 'consentVersion', 'withdrawnAt', 'name', 'team', 'companion', 'minor', 'guardianOk']);
+          .hasOnly(['status', 'updatedAt', 'requestedAt', 'acceptedPrivacy', 'consentVersion', 'withdrawnAt', 'name', 'team', 'companion', 'level', 'minor', 'guardianOk']);
       }
       function consentOk(d) { return d.acceptedPrivacy == true && (!('minor' in d) || d.minor != true || ('guardianOk' in d && d.guardianOk == true)); }
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
@@ -296,6 +296,30 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isAdmin() && request.resource.data.by == request.auth.uid;
       allow update, delete: if false;
+    }
+    // Misión del mes (eventos válidos y premio), premios donados, sorteos y pedidos de entrega.
+    match /passportMissions/{mid} {
+      allow read: if approved();
+      allow write: if isAdmin();
+    }
+    match /passportPrizes/{pid} {
+      allow read, write: if isAdmin();
+    }
+    match /passportDraws/{did} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.by == request.auth.uid;
+      allow update, delete: if false;
+    }
+    // "Pedir entrega" del código: el entrenador activo deja un aviso; el admin lo ve y lo borra al entregar.
+    match /passportAsks/{aid} {
+      allow read: if isAdmin() || (signedIn() && aid == request.auth.uid + '_codigo');
+      allow create: if signedIn() && aid == request.auth.uid + '_codigo' && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind == 'codigo'
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'kind', 'at'])
+        && exists(/databases/$(database)/documents/passportMembers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/passportMembers/$(request.auth.uid)).data.status == 'activo';
+      allow update: if false;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
     match /passportConfig/{id} {
       allow read: if approved();

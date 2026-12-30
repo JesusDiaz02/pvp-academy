@@ -134,14 +134,15 @@ await step('inventario: pegar códigos, ver errores e importar; vence primero el
 }, pc);
 await step('pendientes: Xavi debe pasaporte y 1 código; se ofrece el que vence antes y no se repite', async () => {
   await open(pc, '/pasaporte/admin/pendientes');
-  const row = pc.locator('[data-testid=pending-row]', { hasText: 'Xavi' });
-  await row.getByText('Pasaporte físico').waitFor({ timeout: 15000 });
-  await row.getByLabel(/Número de pasaporte/).fill('007');
-  await row.getByRole('button', { name: 'Entregado' }).click();
-  await row.getByRole('button', { name: 'Entregar código' }).click();
-  if ((await row.getByTestId('offered-code').innerText()) !== 'SOON1111') throw new Error('no ofrece el que vence antes');
-  await row.getByRole('button', { name: 'Confirmar entrega' }).click();
-  await pc.locator('[data-testid=pending-row]', { hasText: 'Xavi' }).waitFor({ state: 'detached', timeout: 10000 });
+  const rowP = pc.locator('[data-testid=pending-row]', { hasText: 'Pasaporte físico' });
+  await rowP.waitFor({ timeout: 15000 });
+  await rowP.getByLabel(/Número de pasaporte/).fill('007');
+  await rowP.getByRole('button', { name: 'Entregar' }).click();
+  const rowC = pc.locator('[data-testid=pending-row]', { hasText: 'Código del programa' });
+  await rowC.getByRole('button', { name: 'Entregar' }).click();
+  if ((await rowC.getByTestId('offered-code').innerText()) !== 'SOON1111') throw new Error('no ofrece el que vence antes');
+  await rowC.getByRole('button', { name: 'Confirmar entrega' }).click();
+  await pc.locator('[data-testid=pending-row]').first().waitFor({ state: 'detached', timeout: 10000 });
 }, pc);
 await step('Xavi ve en su Bóveda el código y en su Perfil el N.º de pasaporte y su QR', async () => {
   await open(px, '/pasaporte/boveda');

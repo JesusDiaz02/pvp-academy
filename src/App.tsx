@@ -30,6 +30,7 @@ import { Inicio as PpInicio, Sellos as PpSellos, Boveda as PpBoveda, Aliados as 
 import AdminScan from './pages/passport/AdminScan';
 import AdminPending from './pages/passport/AdminPending';
 import AdminInventory from './pages/passport/AdminInventory';
+import AdminPvp from './pages/passport/AdminPvp';
 
 const NAV = [
   { to: '/pvp', label: 'Inicio', icon: '🏠' },
@@ -51,7 +52,7 @@ const ADMIN_NAV = [
   { to: '/pasaporte/admin', label: 'Escanear', icon: '📷', end: true },
   { to: '/pasaporte/admin/pendientes', label: 'Pendientes', icon: '📋' },
   { to: '/pasaporte/admin/inventario', label: 'Inventario', icon: '📦' },
-  { to: '/pvp', label: 'PvP', icon: '⚔️' },
+  { to: '/pasaporte/admin/pvp', label: 'PvP', icon: '⚔️' },
 ];
 
 export default function App() {
@@ -131,6 +132,7 @@ export default function App() {
           <Route path="/pasaporte/perfil" element={<RequireUser><PpPerfil /></RequireUser>} />
           <Route path="/pasaporte/admin" element={<RequireUser><AdminScan /></RequireUser>} />
           <Route path="/pasaporte/admin/pendientes" element={<RequireUser><AdminPending /></RequireUser>} />
+          <Route path="/pasaporte/admin/pvp" element={<RequireUser><AdminPvp /></RequireUser>} />
           <Route path="/pasaporte/admin/inventario" element={<RequireUser><AdminInventory /></RequireUser>} />
           <Route path="/examenes" element={<RequireUser><Exams /></RequireUser>} />
           <Route path="/examenes/nuevo" element={<RequireUser><ExamEditor /></RequireUser>} />

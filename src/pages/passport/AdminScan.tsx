@@ -136,6 +136,15 @@ export default function AdminScan() {
               {incomplete.map((s) => <Row key={s.id} s={s} members={active} onFix={pick} />)}
             </div>
           )}
+          <strong className="title" style={{ fontSize: '1rem' }}>Últimos registros · {(stamps ?? []).length} hoy</strong>
+          <div className="stack-sm" data-testid="feed">
+            {[...(stamps ?? [])].sort((a, b) => (b.updatedAt ?? b.at) - (a.updatedAt ?? a.at)).slice(0, 6).map((s) => (
+              <div key={s.id} className="rowline card" style={{ padding: '.6rem .9rem', borderRadius: 14 }}>
+                <span>{s.name}</span>
+                <span className="small" style={{ color: isComplete(s) ? 'var(--accent)' : 'var(--gold)' }}>{isComplete(s) ? `✓ Registrado · ${countOf(s.uid)}.ª quedada` : 'Incompleta'}</span>
+              </div>
+            ))}
+          </div>
           <details className="small"><summary>Asistencia completa ({done})</summary>
             <ul style={{ margin: '.4rem 0 0', paddingLeft: '1.1rem' }}>
               {(stamps ?? []).filter(isComplete).map((s) => <li key={s.id}>{s.name} <button className="btn ghost small" onClick={() => confirm(`¿Quitar la asistencia de ${s.name}?`) && removeStamp(ev.id, s.uid)}>Quitar</button></li>)}
@@ -163,6 +172,7 @@ function NewEvent({ uid, onCreated }: { uid: string; onCreated: (id: string) => 
   const [date, setDate] = useState(todayIso());
   const [place, setPlace] = useState('');
   const [kind, setKind] = useState<EventKind>('sabado');
+  const [postal, setPostal] = useState(false);
   useEffect(() => {
     if (!title) setTitle(kind === 'sabado' ? 'Quedada del sábado' : '');
   }, [kind, title]);
@@ -174,7 +184,8 @@ function NewEvent({ uid, onCreated }: { uid: string; onCreated: (id: string) => 
       <input aria-label="Nombre del encuentro" placeholder="Nombre" value={title} onChange={(e) => setTitle(e.target.value)} />
       <input aria-label="Fecha" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       <input aria-label="Lugar" placeholder="Lugar (opcional)" value={place} onChange={(e) => setPlace(e.target.value)} />
-      <button className="btn" disabled={!title.trim() || !date} onClick={async () => onCreated(await createEvent({ title, date, place, kind }, uid))}>Crear encuentro</button>
+      <label className="check small"><input type="checkbox" checked={postal} onChange={(e) => setPostal(e.target.checked)} /> Se reparte postal a todos los asistentes</label>
+      <button className="btn" disabled={!title.trim() || !date} onClick={async () => onCreated(await createEvent({ title, date, place, kind, postal }, uid))}>Crear encuentro</button>
     </div>
   );
 }

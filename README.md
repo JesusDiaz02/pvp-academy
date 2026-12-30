@@ -120,8 +120,11 @@ Credencial de entrenador de la comunidad. Se entra **solo por solicitud** (con a
   - *Pendientes:* solicitudes de ingreso y a quién se le debe algo (1 código cada N quedadas, pasaporte físico, premios de hitos), con botón de entregado y CSV.
   - *Inventario:* importación de códigos por pegado (CSV), siempre se ofrece primero el que vence antes, reserva para sorteos, alerta de vencimientos, reglas configurables y reportes en CSV.
 - Los administradores son los coaches (`admins/{uid}`): no hay un rol aparte. Los datos privados solo los ven el entrenador y los admins; no hay tablas públicas.
-- Pendiente: misión y Ticket del Mes, sorteos, patrocinadores, estadísticas y tickets de torneos PvP.
-- Pruebas: `tests/unit/passport.test.mjs` y `tests/e2e/passport.mjs`.
+- **Misión del mes y Ticket del Mes:** el admin publica los eventos válidos de cada mes (Inventario → Tickets); quien asiste a todos recibe el Ticket del Mes (queda en Pendientes → Tickets y hay lista para imprimir).
+- **Premio del mes:** meta mensual configurable; el sorteo (Inventario → Premios) se hace entre quienes cumplen la meta: si alcanzan los premios ganan todos, si no se sortea con un boleto por cada sello del año. Queda guardado y los ganadores quedan por entregar.
+- **Postales** (eventos con «reparte postal»), **tickets de torneo PvP** (pestaña PvP) y **«Pedir entrega»** del código desde la Bóveda.
+- Pendiente: patrocinadores reales, estadísticas, auditoría separada y votación de fin de año.
+- Pruebas: `tests/unit/passport.test.mjs`, `tests/e2e/passport.mjs` y `tests/e2e/passport2.mjs`.
 
 ## Pre-registro y secciones
 

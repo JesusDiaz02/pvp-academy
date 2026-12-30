@@ -1,7 +1,7 @@
-import { collection, doc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { useSnap } from './live';
-import { CONSENT_VERSION, DEFAULT_CONFIG, codeId, stampId, type CodeLite, type EventKind, type MemberStatus, type PassportConfig, type Team } from './passport';
+import { CONSENT_VERSION, DEFAULT_CONFIG, codeId, stampId, type CodeLite, type EventKind, type MemberStatus, type Mission, type PassportConfig, type Team } from './passport';
 
 /**
  * Pasaporte Digital GoBaqSquad. Colecciones en Firestore (todo lo administra el coach):
@@ -23,6 +23,7 @@ export type MemberDoc = {
   minor?: boolean;
   guardianOk?: boolean;
   team?: Team;
+  level?: number;
   companion?: string;
   passportNumber?: string;
   joinedAt?: number;
@@ -31,10 +32,15 @@ export type MemberDoc = {
   decidedAt?: number;
   withdrawnAt?: number;
 };
-export type EventDoc = { id: string; title: string; date: string; kind?: EventKind; status: 'abierto' | 'cerrado'; createdAt: number; createdBy: string; place?: string };
+export type EventDoc = { id: string; title: string; date: string; kind?: EventKind; postal?: boolean; status: 'abierto' | 'cerrado'; createdAt: number; createdBy: string; place?: string };
 export type StampDoc = { id: string; uid: string; eventId: string; name: string; at: number; photo?: boolean; campfire?: boolean; complete?: boolean; via: 'qr' | 'nick' | 'manual' | 'codigo'; by?: string; byName?: string; updatedAt?: number };
 export type CodeDoc = CodeLite & { createdAt?: number; deliveredTo?: string; deliveredName?: string; deliveredAt?: number; deliveredBy?: string };
-export type DeliveryDoc = { id: string; uid: string; name: string; kind: 'codigo' | 'pasaporte' | 'hito'; label: string; code?: string; milestone?: number; at: number; by: string; byName: string };
+export type DeliveryKind = 'codigo' | 'pasaporte' | 'hito' | 'ticket' | 'postal' | 'premio' | 'tpvp';
+export type DeliveryDoc = { id: string; uid: string; name: string; kind: DeliveryKind; label: string; code?: string; milestone?: number; month?: string; eventId?: string; drawId?: string; at: number; by: string; byName: string };
+export type MissionDoc = Mission & { id: string; updatedAt?: number };
+export type PrizeDoc = { id: string; name: string; donor?: string; qty: number; left: number; kind: 'premio' | 'sticker'; createdAt?: number };
+export type DrawDoc = { id: string; at: number; month: string; prizeId: string; prizeName: string; units: number; rule: string; participants: { uid: string; name: string; tickets: number }[]; winners: { uid: string; name: string }[]; by: string; byName: string };
+export type AskDoc = { id: string; uid: string; name: string; kind: 'codigo'; at: number };
 
 const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 const one = <T,>(r: { data: T[] | null; error?: string }) => ({ data: r.data ? (r.data[0] ?? undefined) : null, error: r.error });
@@ -43,6 +49,7 @@ const events = () => collection(db!, 'passportEvents');
 const stamps = () => collection(db!, 'passportStamps');
 const codes = () => collection(db!, 'passportCodes');
 const deliveries = () => collection(db!, 'passportDeliveries');
+const asks = () => collection(db!, 'passportAsks');
 
 export const useMyMember = (uid?: string) => one(useSnap(() => (uid ? doc(members(), uid) : null), [uid], (_id, d) => d as MemberDoc));
 export const useMembers = (enabled: boolean) => {
@@ -81,8 +88,8 @@ export async function requestMembership(u: { uid: string; name: string }, consen
   else await setDoc(doc(members(), u.uid), base);
 }
 export const withdrawMembership = (uid: string) => updateDoc(doc(members(), uid), { status: 'retirado', withdrawnAt: Date.now(), updatedAt: Date.now() });
-export const saveMemberProfile = (uid: string, p: { team?: Team | ''; companion?: string }) =>
-  updateDoc(doc(members(), uid), { team: p.team || null, companion: p.companion?.trim() || null, updatedAt: Date.now() });
+export const saveMemberProfile = (uid: string, p: { team?: Team | ''; companion?: string; level?: number | null }) =>
+  updateDoc(doc(members(), uid), { team: p.team || null, companion: p.companion?.trim() || null, level: p.level && p.level >= 1 && p.level <= 80 ? Math.round(p.level) : null, updatedAt: Date.now() });
 export async function decideMembership(target: MemberDoc, status: 'activo' | 'rechazada' | 'retirado', admin: { uid: string; name: string }) {
   const now = Date.now();
   await updateDoc(doc(members(), target.uid), clean({ status, decidedBy: admin.uid, decidedByName: admin.name, decidedAt: now, updatedAt: now, joinedAt: status === 'activo' && !target.joinedAt ? now : undefined }));
@@ -90,9 +97,9 @@ export async function decideMembership(target: MemberDoc, status: 'activo' | 're
 export const setPassportNumber = (uid: string, n: string) => updateDoc(doc(members(), uid), { passportNumber: n.trim() || null, updatedAt: Date.now() });
 
 // ---------------------------------------------------------------- encuentros
-export const createEvent = (e: { title: string; date: string; place?: string; kind: EventKind }, by: string) => {
+export const createEvent = (e: { title: string; date: string; place?: string; kind: EventKind; postal?: boolean }, by: string) => {
   const ref = doc(events());
-  return setDoc(ref, clean({ title: e.title.trim(), date: e.date, kind: e.kind, place: e.place?.trim() || undefined, status: 'abierto', createdAt: Date.now(), createdBy: by })).then(() => ref.id);
+  return setDoc(ref, clean({ title: e.title.trim(), date: e.date, kind: e.kind, postal: e.postal || undefined, place: e.place?.trim() || undefined, status: 'abierto', createdAt: Date.now(), createdBy: by })).then(() => ref.id);
 };
 export const setEventStatus = (eid: string, status: 'abierto' | 'cerrado') => updateDoc(doc(events(), eid), { status });
 
@@ -143,10 +150,40 @@ export async function importCodes(rows: Omit<CodeLite, 'status'>[]) {
 export async function deliverCode(c: CodeDoc, to: { uid: string; name: string }, admin: { uid: string; name: string }) {
   const now = Date.now();
   const b = writeBatch(db!);
+  b.delete(doc(asks(), `${to.uid}_codigo`));
   b.update(doc(codes(), c.id), { status: 'entregado', deliveredTo: to.uid, deliveredName: to.name, deliveredAt: now, deliveredBy: admin.uid });
   b.set(doc(deliveries()), { uid: to.uid, name: to.name, kind: 'codigo', label: `Código del programa (${c.origin || 'sin origen'})`, code: c.code, at: now, by: admin.uid, byName: admin.name });
   await b.commit();
 }
+export const deliverGeneric = (to: { uid: string; name: string }, d: { kind: DeliveryKind; label: string; month?: string; eventId?: string; drawId?: string; milestone?: number }, admin: { uid: string; name: string }) =>
+  setDoc(doc(deliveries()), clean({ uid: to.uid, name: to.name, ...d, at: Date.now(), by: admin.uid, byName: admin.name }));
 export const deliverItem = (to: { uid: string; name: string }, kind: 'pasaporte' | 'hito', label: string, admin: { uid: string; name: string }, milestone?: number) =>
   setDoc(doc(deliveries()), clean({ uid: to.uid, name: to.name, kind, label, milestone, at: Date.now(), by: admin.uid, byName: admin.name }));
 export { codeId };
+
+// ---------------------------------------------------------------- misión del mes, premios, sorteos y pedidos
+export const useMissions = () => useSnap(() => collection(db!, 'passportMissions'), [], (id, d) => ({ ...(d as Omit<MissionDoc, 'id'>), id }));
+export const saveMission = (m: Mission) => setDoc(doc(db!, 'passportMissions', m.month), clean({ ...m, updatedAt: Date.now() }));
+export const usePrizes = (enabled: boolean) => useSnap(() => (enabled ? collection(db!, 'passportPrizes') : null), [enabled], (id, d) => ({ ...(d as Omit<PrizeDoc, 'id'>), id }));
+export const addPrize = (p: { name: string; donor?: string; qty: number; kind: 'premio' | 'sticker' }) => {
+  const ref = doc(collection(db!, 'passportPrizes'));
+  return setDoc(ref, clean({ name: p.name.trim(), donor: p.donor?.trim() || undefined, qty: p.qty, left: p.qty, kind: p.kind, createdAt: Date.now() }));
+};
+export const setPrizeLeft = (id: string, left: number) => updateDoc(doc(db!, 'passportPrizes', id), { left: Math.max(0, left) });
+export const useDraws = (enabled: boolean) => {
+  const r = useSnap(() => (enabled ? collection(db!, 'passportDraws') : null), [enabled], (id, d) => ({ ...(d as Omit<DrawDoc, 'id'>), id }));
+  return { ...r, data: r.data?.sort((a, b) => b.at - a.at) ?? null };
+};
+/** Guarda el sorteo (participantes y ganadores), descuenta los premios y deja a los ganadores por entregar. */
+export async function saveDraw(d: Omit<DrawDoc, 'id'>, prizeLeft: number) {
+  const ref = doc(collection(db!, 'passportDraws'));
+  const b = writeBatch(db!);
+  b.set(ref, d);
+  b.update(doc(db!, 'passportPrizes', d.prizeId), { left: Math.max(0, prizeLeft - d.units) });
+  await b.commit();
+  return ref.id;
+}
+export const useAsks = (enabled: boolean) => useSnap(() => (enabled ? asks() : null), [enabled], (id, d) => ({ ...(d as Omit<AskDoc, 'id'>), id }));
+export const useMyAsk = (uid?: string) => one(useSnap(() => (uid ? doc(asks(), `${uid}_codigo`) : null), [uid], (id, d) => ({ ...(d as Omit<AskDoc, 'id'>), id })));
+export const askDelivery = (u: { uid: string; name: string }) => setDoc(doc(asks(), `${u.uid}_codigo`), { uid: u.uid, name: u.name, kind: 'codigo', at: Date.now() });
+export const cancelAsk = (uid: string) => deleteDoc(doc(asks(), `${uid}_codigo`));

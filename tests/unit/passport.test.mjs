@@ -64,3 +64,43 @@ test('pendientes: 1 código cada 5, pasaporte a las 10, hitos posteriores', () =
   assert.deepEqual(p.map((x) => [x.name, x.codesOwed, x.passportOwed, x.milestoneOwed]), [['Caro', 4, false, [20]], ['Ana', 1, false, []]]);
 });
 test('CSV escapa comillas', () => assert.equal(toCsv([['a"b', 1]]), '"a""b","1"'));
+
+import { drawWinners, missionProgress, monthCount, postalsOwed, ticketsOfYear, ticketsOwed, tournamentTicketsOwed } from '../../src/lib/passport.ts';
+test('misión del mes: completa solo con todos los eventos válidos', () => {
+  const m = { month: '2027-01', eventIds: ['a', 'b', 'c', 'd'], goal: 3 };
+  assert.deepEqual(missionProgress(m, new Set(['a', 'b'])), { got: 2, total: 4, complete: false });
+  assert.equal(missionProgress(m, new Set(['a', 'b', 'c', 'd', 'x'])).complete, true);
+  assert.equal(missionProgress(undefined, new Set()).complete, false);
+  assert.equal(missionProgress({ month: 'x', eventIds: [], goal: 3 }, new Set()).complete, false);
+});
+test('Ticket del Mes: se debe una vez por misión completada', () => {
+  const ms = [{ month: '2027-01', eventIds: ['a', 'b'], goal: 1 }];
+  const mem = [{ uid: 'u1', name: 'Ana' }, { uid: 'u2', name: 'Beto' }];
+  const st = [{ uid: 'u1', eventId: 'a' }, { uid: 'u1', eventId: 'b' }, { uid: 'u2', eventId: 'a' }, { uid: 'u2', eventId: 'b', complete: false }];
+  assert.deepEqual(ticketsOwed(ms, mem, st, []).map((x) => x.uid), ['u1']);
+  assert.deepEqual(ticketsOwed(ms, mem, st, [{ uid: 'u1', kind: 'ticket', month: '2027-01' }]), []);
+});
+test('postal y ticket de torneo: una vez por evento y solo con asistencia completa', () => {
+  const evs = [{ id: 'g', title: 'GO Fest', date: '2027-06-01', kind: 'gran', postal: true }, { id: 't', title: 'Torneo', date: '2027-01-12', kind: 'torneo' }];
+  const mem = [{ uid: 'u1', name: 'Ana' }, { uid: 'u2', name: 'Beto' }];
+  const st = [{ uid: 'u1', eventId: 'g' }, { uid: 'u2', eventId: 'g', complete: false }, { uid: 'u1', eventId: 't' }];
+  assert.deepEqual(postalsOwed(evs, mem, st, []).map((x) => x.uid), ['u1']);
+  assert.equal(postalsOwed(evs, mem, st, [{ uid: 'u1', kind: 'postal', eventId: 'g' }]).length, 0);
+  assert.deepEqual(tournamentTicketsOwed(evs, mem, st, []).map((x) => x.eventId), ['t']);
+});
+test('meta mensual y boletos del año', () => {
+  const evs = [ev('a', '2027-01-09'), ev('b', '2027-01-16'), ev('c', '2027-02-06'), ev('d', '2026-12-26')];
+  assert.equal(monthCount(evs, new Set(['a', 'b', 'c']), '2027-01'), 2);
+  assert.equal(ticketsOfYear(evs, new Set(['a', 'b', 'c', 'd']), '2027'), 3);
+});
+test('sorteo: ganan todos si alcanzan los premios; si no, sin repetir y con peso por boletos', () => {
+  const q = [{ uid: 'a', tickets: 1 }, { uid: 'b', tickets: 1 }, { uid: 'c', tickets: 50 }];
+  assert.equal(drawWinners(q, 3).length, 3);
+  assert.equal(drawWinners(q, 5).length, 3);
+  let c = 0;
+  for (let i = 0; i < 400; i++) { const w = drawWinners(q, 1); if (w[0].uid === 'c') c++; }
+  assert.ok(c > 300, 'el de más boletos gana mucho más seguido: ' + c);
+  const two = drawWinners(q, 2);
+  assert.equal(new Set(two.map((x) => x.uid)).size, 2);
+  assert.deepEqual(drawWinners(q, 1, () => 0).map((x) => x.uid), ['a']);
+});
