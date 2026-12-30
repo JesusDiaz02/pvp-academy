@@ -105,11 +105,13 @@ await step('un jugador ve "Tu combate" con el código de su rival y reporta su v
   await pp.locator('.mybattle .copycode').waitFor({ timeout: 8000 });
   await pp.getByRole('button', { name: 'Ganó P01' }).click();
   await pp.locator('.side.won', { hasText: 'P01' }).waitFor({ timeout: 8000 });
+  // Con la caché del dispositivo el resultado se muestra al instante; esperamos a que llegue al servidor antes de cerrar.
+  for (let i = 0; i < 40 && !(await matchesOf(tid)).some((m) => m.round === 1 && m.winner); i++) await new Promise((r) => setTimeout(r, 250));
   await pp.context().close();
 }, pc);
 await step('el coach ve que faltan 4 y no puede generar la ronda 2 todavía', async () => {
   await pc.getByText(/Faltan resultados de/).waitFor({ timeout: 8000 });
-  await pc.getByText('4', { exact: true }).first().waitFor({ timeout: 3000 });
+  await pc.getByText(/Faltan resultados de\s*4\s*combates/).waitFor({ timeout: 15000 });
   if (await pc.getByRole('button', { name: '▶ Generar ronda 2' }).count()) throw new Error('permite generar la ronda 2 con combates pendientes');
 }, pc);
 
@@ -139,12 +141,22 @@ await step('tras la ronda 4: tabla con desempates y línea del Top 4', async () 
   if ((await pc.locator('.swiss-table tr.cutline').count()) !== 1) throw new Error('sin línea de corte');
   await pc.screenshot({ path: 'tests/e2e/shots/swiss-standings.png', fullPage: true });
 }, pc);
+// La pantalla se actualiza al instante (caché del dispositivo); el servidor tarda un instante más.
+async function waitFinal(round, n) {
+  let r = [];
+  for (let i = 0; i < 40; i++) {
+    r = (await matchesOf(tid)).filter((m) => m.stage === 'final' && m.round === round);
+    if (r.length >= n) break;
+    await new Promise((x) => setTimeout(x, 250));
+  }
+  return r;
+}
 let top4;
 await step('fase final: 1.º contra 4.º y 2.º contra 3.º', async () => {
   top4 = (await pc.locator('.swiss-table tbody tr').allInnerTexts()).slice(0, 4).map((r) => r.split('\t')[1].trim());
   await pc.getByRole('button', { name: /▶ Generar fase final \(Top 4\)/ }).click();
   await pc.locator('h3', { hasText: 'Semifinal' }).waitFor({ timeout: 10000 });
-  const semis = (await matchesOf(tid)).filter((m) => m.stage === 'final' && m.round === 5);
+  const semis = await waitFinal(5, 2);
   if (semis.length !== 2) throw new Error('semifinales: ' + semis.length);
   const byName = (m) => [m.aName, m.bName].sort().join(' vs ');
   const expected = [[top4[0], top4[3]].sort().join(' vs '), [top4[1], top4[2]].sort().join(' vs ')];
@@ -155,7 +167,7 @@ await step('semifinales resueltas → final entre los dos ganadores; campeón', 
   await resolve(tid, 5, 'final', (m) => m.a); // gana el mejor sembrado
   await pc.getByRole('button', { name: '▶ Generar Final' }).click();
   await pc.locator('h3', { hasText: /^Final/ }).waitFor({ timeout: 10000 });
-  const fin = (await matchesOf(tid)).filter((m) => m.stage === 'final' && m.round === 6);
+  const fin = await waitFinal(6, 1);
   if (fin.length !== 1) throw new Error('finales: ' + fin.length);
   if (![fin[0].aName, fin[0].bName].includes(top4[0]) || ![fin[0].aName, fin[0].bName].includes(top4[1])) throw new Error(`la final es ${fin[0].aName} vs ${fin[0].bName}, esperaba ${top4[0]} y ${top4[1]}`);
   await pc.locator('.match', { has: pc.getByText(top4[0]) }).filter({ hasText: top4[1] }).getByRole('button', { name: `Ganó ${top4[0]}` }).click();

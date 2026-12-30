@@ -1,0 +1,52 @@
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/space-grotesk/latin-500.css';
+@import '@fontsource/space-grotesk/latin-700.css';
+
+/* Pasaporte Digital GoBaqSquad — identidad propia (azul marino, azul hielo y dorado solo para logros). */
+html:has(.app.pp) body { background: #0e1626; }
+.app.pp {
+  --bg: #0e1626; --card: #18253b; --card2: #26354f; --text: #eaf4fb; --muted: #9fb6cc;
+  --accent: #bfe3f5; --accent2: #bfe3f5; --gold: #e2cb8f; --line: #26354f; --radius: 20px;
+  background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif;
+}
+.pp h1, .pp h2, .pp h3, .pp strong.title { font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 700; }
+.pp .topbar { background: #141e30; border-bottom: 1px solid var(--line); }
+.pp .bottomnav { background: #141e30; border-top: 1px solid var(--line); }
+.pp .bottomnav a { font-size: .72rem; min-height: 52px; justify-content: center; }
+.pp .card { border-color: var(--line); border-radius: 20px; }
+.pp .btn { min-height: 48px; border-radius: 14px; color: #0e1626; display: inline-flex; align-items: center; justify-content: center; }
+.pp .btn.small { min-height: 40px; }
+.pp .btn.ghost { color: var(--text); border-color: var(--line); background: transparent; }
+.pp .btn.danger { color: #fff; }
+.pp .pill { background: var(--card2); color: var(--text); }
+.pp .pill.gold { background: transparent; color: var(--gold); border: 1px solid var(--gold); }
+.pp input, .pp select, .pp textarea { background: #101b2d; border-color: var(--line); color: var(--text); min-height: 44px; border-radius: 12px; }
+.pp .tabs button { border-color: var(--line); border-radius: 14px; min-height: 44px; }
+.pp .tabs button.active { background: var(--accent); color: #0e1626; border-color: var(--accent); }
+.pp .error { color: #ff9aa0; }
+.pp .warnbox { background: #2a2a1c; border: 1px solid var(--gold); color: var(--gold); border-radius: 14px; padding: .6rem .8rem; }
+
+.passport-card { background: linear-gradient(145deg, #1d2f4b, #18253b); border: 1px solid var(--accent); }
+.passport-card .nick { font-family: 'Space Grotesk', sans-serif; font-size: 1.5rem; font-weight: 700; }
+.bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.bar.gold > span { background: var(--gold); }
+.stamps { display: flex; flex-wrap: wrap; gap: .6rem; }
+.stamp { display: flex; flex-direction: column; align-items: center; gap: .2rem; width: 64px; }
+.stamp-dot { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; border: 2px dashed var(--line); color: var(--muted); font-size: 1.2rem; }
+.stamp.on .stamp-dot { background: var(--accent); border: 2px solid var(--accent); color: #0e1626; }
+.stamp.partial .stamp-dot { border: 2px dashed var(--gold); color: var(--gold); }
+.stamp.big .stamp-dot { box-shadow: 0 0 0 3px var(--gold); }
+.stamp-pop { text-align: center; font-size: 1.1rem; animation: stampPop .5s ease-out; border: 1px solid var(--gold); }
+@keyframes stampPop { 0% { transform: scale(2.2) rotate(-12deg); opacity: 0; } 70% { transform: scale(.95) rotate(2deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .stamp-pop { animation: none; } }
+.toggle { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 .9rem; border: 1px solid var(--line); border-radius: 14px; background: #101b2d; cursor: pointer; }
+.toggle input { width: 26px; height: 26px; min-height: 0; accent-color: #bfe3f5; }
+.toggle.on { border-color: var(--accent); }
+.scanbox { position: relative; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 1 / 1; max-width: 360px; width: 100%; margin: 0 auto; }
+.scanbox video { width: 100%; height: 100%; object-fit: cover; }
+.scanbox .frame { position: absolute; inset: 18%; border: 3px solid var(--accent); border-radius: 18px; pointer-events: none; }
+.offline { background: #2a2a1c; color: var(--gold); border: 1px solid var(--gold); border-radius: 14px; padding: .5rem .8rem; font-size: .85rem; }
+.rowline { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.mono { font-family: ui-monospace, monospace; letter-spacing: .08em; }

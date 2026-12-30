@@ -112,11 +112,15 @@ El coach crea exámenes (`/examenes`) con preguntas de opción múltiple, verdad
 
 ## Pasaporte Digital (`/pasaporte`)
 
-Credencial de entrenador de la comunidad con sellos de asistencia. Abierto a todos **solo por solicitud**: el usuario pide unirse (acepta el tratamiento de datos) y el coach aprueba en `/pasaporte/admin`.
+Credencial de entrenador de la comunidad. Se entra **solo por solicitud** (con autorización de datos, y de un acudiente si es menor) y la aprueba un admin (coach). Identidad visual propia (azul marino, azul hielo y dorado; Space Grotesk e Inter) en `src/passport.css`.
 
-- **Sellos:** el organizador crea un encuentro y su pantalla muestra un QR + código de 6 caracteres que cambia cada 30 s (vale 75 s). El miembro lo escanea o lo escribe; las reglas de Firestore verifican código, vencimiento, encuentro abierto y membresía activa. El personal también puede sellar o quitar a mano.
-- **Álbum mensual y rachas** (lógica pura en `src/lib/passport.ts`), credencial con QR del código de entrenador.
-- Datos privados: solo el miembro y el personal ven sus datos. Pendiente para fases siguientes: tienda de merch, votaciones, evidencias con imagen, medallas secretas.
+- **Entrenador** (5 pestañas): Inicio (credencial, avisos, progreso al próximo hito, próxima quedada), Sellos (álbum mensual, racha, total del año), Bóveda (lo recibido, con sus códigos), Aliados ("Por acordar") y Perfil (QR personal permanente, N.º de pasaporte físico).
+- **Admin** (4 pestañas): Escanear, Pendientes, Inventario y PvP.
+  - *Escanear:* el admin lee el QR del entrenador con la cámara (o lo busca por nick) y marca «Sale en la foto» y «Registrado en Campfire». Solo cuenta si están las dos; si no, queda **incompleta**, no suma y se le avisa. Nunca se duplica (un registro por entrenador y evento). Avisa cuando alguien llega a un hito. Sin conexión, los registros esperan mientras la pantalla siga abierta y se envían solos.
+  - *Pendientes:* solicitudes de ingreso y a quién se le debe algo (1 código cada N quedadas, pasaporte físico, premios de hitos), con botón de entregado y CSV.
+  - *Inventario:* importación de códigos por pegado (CSV), siempre se ofrece primero el que vence antes, reserva para sorteos, alerta de vencimientos, reglas configurables y reportes en CSV.
+- Los administradores son los coaches (`admins/{uid}`): no hay un rol aparte. Los datos privados solo los ven el entrenador y los admins; no hay tablas públicas.
+- Pendiente: misión y Ticket del Mes, sorteos, patrocinadores, estadísticas y tickets de torneos PvP.
 - Pruebas: `tests/unit/passport.test.mjs` y `tests/e2e/passport.mjs`.
 
 ## Pre-registro y secciones

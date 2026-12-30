@@ -15,7 +15,10 @@
     "test:unit": "node --test tests/unit/"
   },
   "dependencies": {
+    "@fontsource/inter": "^6.0.1",
+    "@fontsource/space-grotesk": "^6.0.1",
     "firebase": "^13.4.0",
+    "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

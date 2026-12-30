@@ -26,8 +26,10 @@ import LigaReglas from './pages/LigaReglas';
 import LigaAdmin from './pages/LigaAdmin';
 import LigaSession from './pages/LigaSession';
 import LigaRetos from './pages/LigaRetos';
-import Pasaporte from './pages/Pasaporte';
-import PasaporteAdmin from './pages/PasaporteAdmin';
+import { Inicio as PpInicio, Sellos as PpSellos, Boveda as PpBoveda, Aliados as PpAliados, Perfil as PpPerfil } from './pages/passport/Trainer';
+import AdminScan from './pages/passport/AdminScan';
+import AdminPending from './pages/passport/AdminPending';
+import AdminInventory from './pages/passport/AdminInventory';
 
 const NAV = [
   { to: '/pvp', label: 'Inicio', icon: '🏠' },
@@ -39,17 +41,26 @@ const NAV = [
   { to: '/liga', label: 'Liga', icon: '🏅' },
 ];
 const PASSPORT_NAV = [
-  { to: '/pasaporte', label: 'Mi pasaporte', icon: '🛂' },
-  { to: '/pasaporte/admin', label: 'Organizar', icon: '🛠️', staff: true },
+  { to: '/pasaporte', label: 'Inicio', icon: '🏠', end: true },
+  { to: '/pasaporte/sellos', label: 'Sellos', icon: '⭐' },
+  { to: '/pasaporte/boveda', label: 'Bóveda', icon: '🎁' },
+  { to: '/pasaporte/aliados', label: 'Aliados', icon: '🤝' },
+  { to: '/pasaporte/perfil', label: 'Perfil', icon: '👤' },
+];
+const ADMIN_NAV = [
+  { to: '/pasaporte/admin', label: 'Escanear', icon: '📷', end: true },
+  { to: '/pasaporte/admin/pendientes', label: 'Pendientes', icon: '📋' },
+  { to: '/pasaporte/admin/inventario', label: 'Inventario', icon: '📦' },
+  { to: '/pvp', label: 'PvP', icon: '⚔️' },
 ];
 
 export default function App() {
-  const { user, logout, isAdmin, isStaff, needsProfile, approved } = useAuth();
+  const { user, logout, isAdmin, needsProfile, approved } = useAuth();
   const { pathname } = useLocation();
   const section = pathname === '/' || pathname === '/login' ? 'hub' : pathname.startsWith('/pasaporte') ? 'pasaporte' : 'pvp';
   const gated = firebaseEnabled && !!user && !needsProfile && !approved;
   return (
-    <div className="app">
+    <div className={`app${section === 'pasaporte' ? ' pp' : ''}`}>
       <header className="topbar">
         <NavLink to="/" className="brand">
           <img src="/apple-touch-icon.png" alt="" className="brand-logo" />
@@ -113,9 +124,14 @@ export default function App() {
           <Route path="/liga/admin" element={<RequireUser><LigaAdmin /></RequireUser>} />
           <Route path="/liga/sesion/nueva" element={<RequireUser><LigaSession /></RequireUser>} />
           <Route path="/liga/sesion/:sid" element={<RequireUser><LigaSession /></RequireUser>} />
-          <Route path="/pasaporte" element={<RequireUser><Pasaporte /></RequireUser>} />
-          <Route path="/pasaporte/sello/:eid" element={<RequireUser><Pasaporte /></RequireUser>} />
-          <Route path="/pasaporte/admin" element={<RequireUser><PasaporteAdmin /></RequireUser>} />
+          <Route path="/pasaporte" element={<RequireUser><PpInicio /></RequireUser>} />
+          <Route path="/pasaporte/sellos" element={<RequireUser><PpSellos /></RequireUser>} />
+          <Route path="/pasaporte/boveda" element={<RequireUser><PpBoveda /></RequireUser>} />
+          <Route path="/pasaporte/aliados" element={<RequireUser><PpAliados /></RequireUser>} />
+          <Route path="/pasaporte/perfil" element={<RequireUser><PpPerfil /></RequireUser>} />
+          <Route path="/pasaporte/admin" element={<RequireUser><AdminScan /></RequireUser>} />
+          <Route path="/pasaporte/admin/pendientes" element={<RequireUser><AdminPending /></RequireUser>} />
+          <Route path="/pasaporte/admin/inventario" element={<RequireUser><AdminInventory /></RequireUser>} />
           <Route path="/examenes" element={<RequireUser><Exams /></RequireUser>} />
           <Route path="/examenes/nuevo" element={<RequireUser><ExamEditor /></RequireUser>} />
           <Route path="/examenes/:eid" element={<RequireUser><ExamView /></RequireUser>} />
@@ -130,8 +146,8 @@ export default function App() {
 
       {section !== 'hub' && !gated && (
       <nav className="bottomnav">
-        {(section === 'pasaporte' ? PASSPORT_NAV.filter((n) => !n.staff || isStaff) : NAV).map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/pvp' || n.to === '/pasaporte'}>
+        {(section === 'pasaporte' ? (isAdmin && pathname.startsWith('/pasaporte/admin') ? ADMIN_NAV : PASSPORT_NAV) : NAV).map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.to === '/pvp' || (n as { end?: boolean }).end === true}>
             <span className="nav-icon">{n.icon}</span>
             <span>{n.label}</span>
           </NavLink>

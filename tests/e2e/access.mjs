@@ -56,16 +56,17 @@ await step('la cuenta aprobada entra sola y ve el menú de secciones', async () 
 await step('PvP muestra su menú; Pasaporte el suyo; se puede cambiar de sección', async () => {
   await pn.getByTestId('go-pvp').click();
   await pn.locator('.bottomnav').getByText('Rankings').waitFor({ timeout: 10000 });
-  if (await pn.locator('.bottomnav').getByText('Mi pasaporte').count()) throw new Error('mezcla menús');
+  if (await pn.locator('.bottomnav').getByText('Sellos').count()) throw new Error('mezcla menús');
   await pn.getByTitle('Cambiar de sección').click();
   await pn.getByTestId('go-pasaporte').click();
-  await pn.locator('.bottomnav').getByText('Mi pasaporte').waitFor({ timeout: 10000 });
+  await pn.locator('.bottomnav').getByText('Sellos').waitFor({ timeout: 10000 });
   if (await pn.locator('.bottomnav').getByText('Rankings').count()) throw new Error('mezcla menús');
-  if (await pn.locator('.bottomnav').getByText('Organizar').count()) throw new Error('jugador ve Organizar');
+  if (await pn.locator('.bottomnav').getByText('Escanear').count()) throw new Error('jugador ve Escanear');
 }, pn);
-await step('el coach sí ve "Organizar" en Pasaporte', async () => {
-  await pc.goto(APP + '/pasaporte');
-  await pc.locator('.bottomnav').getByText('Organizar').waitFor({ timeout: 15000 });
+await step('el coach entra al Pasaporte directo al modo admin', async () => {
+  await pc.goto(APP + '/');
+  await pc.getByTestId('go-pasaporte').click();
+  await pc.locator('.bottomnav').getByText('Escanear').waitFor({ timeout: 15000 });
 }, pc);
 await step('el botón "Aprobar a los usuarios actuales" aprueba perfiles sin solicitud', async () => {
   const old = await mkUser('Viejo', 'viejo-uid', { approved: false });
