@@ -16,6 +16,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
+/* Nada debe ensanchar la página más que la pantalla (si no, el celular hace zoom y el menú inferior se corre). */
+html, body { max-width: 100%; overflow-x: hidden; }
 a { color: inherit; text-decoration: none; }
 p a, .small a { color: var(--accent); }
 h1, h2, h3, h4 { margin: 0 0 .4rem; }
@@ -27,19 +29,21 @@ input, select, textarea {
 }
 textarea { resize: vertical; }
 
-.app { min-height: 100dvh; display: flex; flex-direction: column; }
+.app { min-height: 100dvh; max-width: 100vw; overflow-x: clip; display: flex; flex-direction: column; }
 .topbar {
   position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center;
-  padding: .6rem 1rem; background: rgba(15, 17, 36, .92); backdrop-filter: blur(8px); border-bottom: 1px solid #252a52;
+  gap: .4rem; flex-wrap: wrap; padding: .6rem 1rem; background: rgba(15, 17, 36, .92); backdrop-filter: blur(8px); border-bottom: 1px solid #252a52;
 }
 .brand { font-weight: 800; color: var(--accent); }
-.topbar-user { display: flex; gap: .5rem; align-items: center; }
+.topbar-user { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.topbar-user > a.muted { max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .content { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 1rem 1rem 6rem; }
 .bottomnav {
   position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-around;
   background: #14162b; border-top: 1px solid #252a52; padding: .3rem 0 calc(.3rem + env(safe-area-inset-bottom));
 }
-.bottomnav a { display: flex; flex-direction: column; align-items: center; font-size: .64rem; color: var(--muted); padding: .2rem .5rem; }
+.bottomnav a { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; text-align: center; font-size: .64rem; color: var(--muted); padding: .2rem .1rem; }
+.bottomnav a span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bottomnav a.active { color: var(--accent); }
 .nav-icon { font-size: 1.3rem; }
 
@@ -231,7 +235,7 @@ span.cell { padding: 0 .3rem; border-radius: 4px; }
 .addmatch input[type=number] { width: 4rem; }
 .standings td, .standings th { text-align: center; }
 .standings td:nth-child(2), .standings th:nth-child(2) { text-align: left; }
-.bottomnav a { padding: .2rem .25rem; }
+
 .field { display: flex; flex-direction: column; gap: .2rem; }
 .code { font-family: ui-monospace, monospace; letter-spacing: .03em; }
 .copycode { display: inline-flex; align-items: center; gap: .3rem; }
@@ -350,3 +354,5 @@ span.cell { padding: 0 .3rem; border-radius: 4px; }
 .enroll-ninguna { background: var(--card2); color: var(--muted); }
 .enrollcard { border-color: var(--accent); }
 
+
+.updatebar { position: sticky; top: 52px; z-index: 9; display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .4rem .8rem; background: #1f3a5a; color: #fff; font-size: .85rem; flex-wrap: wrap; }

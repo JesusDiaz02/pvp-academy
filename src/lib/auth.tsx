@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
@@ -56,6 +56,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [access, setAccess] = useState<AccessDoc | null | undefined>(undefined);
   const [registering, setRegistering] = useState(false);
+  /** Si una lectura falla por la red, se reintenta en vez de creer que "no existe" (y pedir los datos otra vez). */
+  const [retry, setRetry] = useState(0);
+  const fails = useRef(0);
   /** Nickname recién registrado, para mostrarlo antes de que llegue el perfil de Firestore. */
   const [pendingNick, setPendingNick] = useState<string>();
 
@@ -81,37 +84,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTeacherReady(false);
     setProfile(undefined);
     setAccess(undefined);
+    // Un error de lectura casi siempre es la red o el token que aún no llega: se reintenta unas veces antes de rendirse.
+    let retrying = false;
+    const failed = (fallback: () => void) => () => {
+      if (fails.current < 5) {
+        if (!retrying) {
+          retrying = true;
+          fails.current++;
+          setTimeout(() => setRetry((n) => n + 1), 1500 * fails.current);
+        }
+        return;
+      }
+      fallback();
+    };
+    const ok = () => {
+      fails.current = 0;
+    };
     const offAccess = onSnapshot(
       doc(db, 'access', account.uid),
-      (d) => setAccess(d.exists() ? (d.data() as AccessDoc) : null),
-      () => setAccess(null),
+      (d) => {
+        ok();
+        setAccess(d.exists() ? (d.data() as AccessDoc) : null);
+      },
+      failed(() => setAccess(null)),
     );
     const offAdmin = onSnapshot(
       doc(db, 'admins', account.uid),
       (d) => {
+        ok();
         setIsAdmin(d.exists());
         setAdminReady(true);
       },
-      () => {
+      failed(() => {
         setIsAdmin(false);
         setAdminReady(true);
-      },
+      }),
     );
     const offTeacher = onSnapshot(
       doc(db, 'teachers', account.uid),
       (d) => {
+        ok();
         setIsTeacher(d.exists());
         setTeacherReady(true);
       },
-      () => {
+      failed(() => {
         setIsTeacher(false);
         setTeacherReady(true);
-      },
+      }),
     );
     const offProfile = onSnapshot(
       doc(db, 'users', account.uid),
-      (d) => setProfile(d.exists() ? ({ ...(d.data() as Profile), uid: d.id } as Profile) : null),
-      () => setProfile(null),
+      (d) => {
+        ok();
+        setProfile(d.exists() ? ({ ...(d.data() as Profile), uid: d.id } as Profile) : null);
+      },
+      failed(() => setProfile(null)),
     );
     return () => {
       offAccess();
@@ -119,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       offTeacher();
       offProfile();
     };
-  }, [account?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [account?.uid, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const user: AppUser | null = !firebaseEnabled
     ? LOCAL_USER

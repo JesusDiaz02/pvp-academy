@@ -3,6 +3,7 @@ import { useAuth } from './lib/auth';
 import { firebaseEnabled } from './lib/firebase';
 import Home from './pages/Home';
 import Hub from './pages/Hub';
+import UpdateBanner from './components/UpdateBanner';
 import AccessGate from './pages/AccessGate';
 import Rankings from './pages/Rankings';
 import Pokedex from './pages/Pokedex';
@@ -97,6 +98,7 @@ export default function App() {
         </div>
       </header>
 
+      <UpdateBanner />
       <main className="content">
         {needsProfile ? (
           <Profile first />

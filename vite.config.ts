@@ -6,7 +6,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': la versión nueva se instala cuando el usuario lo decide (no recarga la página en pleno uso, p. ej. escaneando).
+      registerType: 'prompt',
       includeAssets: ['favicon.png', 'apple-touch-icon.png', 'icons/*.png'],
       manifest: {
         name: 'PvP Academy',
